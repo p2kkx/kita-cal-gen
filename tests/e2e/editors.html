@@ -71,6 +71,14 @@ const open = name => [...doc().querySelectorAll("#nav button")].find(b => b.text
   year.value = "2028"; fire(year);
   await until(() => app().year === 2028, "year changed");
   if (doc().getElementById("project-next")) throw new Error("the always-next-year option should be gone");
+
+  // changing the font must invalidate the cached preview of the page shown, not just future ones
+  await until(() => !win().calGen.previewPending(), "preview settled before the font change");
+  const before = win().calGen.renders();
+  const titleFont = doc().getElementById("font-title");
+  titleFont.value = "amatic"; fire(titleFont, "change");
+  await until(() => app().fonts?.title === "amatic", "title font saved");
+  await until(() => win().calGen.renders() > before, "the font change re-renders the page already shown");
   document.getElementById("out").textContent = "PASS editors";
 })().catch(e => { document.getElementById("out").textContent = "FAIL " + e.message; });
 </script>

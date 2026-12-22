@@ -66,7 +66,7 @@ function pageSignature(page, bare) {
   const p = state.project, month = page !== "cover";
   const ids = bare ? [] : (p.slots[page] || []).filter(Boolean);
   return JSON.stringify({
-    year: resolveYear(p.year), colors: p.colors, print: p.print, scenes: p.scenes, bg: backgroundVersion(), slots: bare ? null : p.slots[page],
+    year: resolveYear(p.year), fonts: p.fonts, colors: p.colors, print: p.print, scenes: p.scenes, bg: backgroundVersion(), slots: bare ? null : p.slots[page],
     photos: Object.fromEntries(ids.map(id => [id, p.photos[id]])),
     ...(month ? { holidays: p.holidays, closing_days: p.closing_days, ...(bare ? {} : { photo_frame: p.photo_frame, layout: p.layouts?.[page] }) } : { name: p.name }),
   });
