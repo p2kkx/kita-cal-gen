@@ -33,6 +33,28 @@ test("a disabled cover photo is neither written nor listed", () => {
   assert.equal(buildImg(p).cover, undefined);
 });
 
+test("buildImg forwards flip_h/flip_v, but only when set", () => {
+  const p = { slots: { "03": ["a", "b"] }, photos: { a: { crop: { flip_h: true } }, b: {} } };
+  assert.equal(buildImg(p).images["03_maerz/1_a.jpg"].flip_h, true);
+  assert.equal("flip_v" in buildImg(p).images["03_maerz/1_a.jpg"], false);
+  assert.equal("flip_h" in buildImg(p).images["03_maerz/2_b.jpg"], false);
+});
+
+test("buildImg treats the cover like a month: several photos, numbered paths, disabled ones left out", () => {
+  const p = { slots: { cover: ["a", "b", "c"] }, photos: { a: {}, b: { crop: { disabled: true } }, c: {} } };
+  const img = buildImg(p).images;
+  assert.ok(img["cover/1_a.jpg"]);
+  assert.equal(img["cover/2_b.jpg"], undefined);  // disabled: left out, like a disabled month photo
+  assert.ok(img["cover/3_c.jpg"]);
+});
+
+test("shownIds and photoAspect no longer special-case the cover page", async () => {
+  const { shownIds, photoAspect } = await import("../src/photos/layout.js");
+  const p = { slots: { cover: ["a", "b"] }, photos: { a: {}, b: {} } };
+  assert.deepEqual(shownIds(p, "cover"), ["a", "b"]);
+  assert.equal(photoAspect(p, "cover", "a"), 3 / 2);  // same fallback aspect as a month photo without a custom layout
+});
+
 test("validateProject rejects markup in dates, bad colours and wrong types", () => {
   assert.doesNotThrow(() => validateProject(base()));
   const bad = fn => { const p = base(); fn(p); assert.throws(() => validateProject(p), /Sicherungsdatei/); };
@@ -102,16 +124,19 @@ test("validateProject: 12 slots and photo_frame are fine, 13 slots or a non-bool
   assert.doesNotThrow(() => validateProject(ok));
   const thirteen = base(); thirteen.slots = { "03": Array(13).fill(null) }; assert.throws(() => validateProject(thirteen), /Sicherungsdatei/);
   const bad = base(); bad.photo_frame = "yes"; assert.throws(() => validateProject(bad), /Sicherungsdatei/);
+  const colored = base(); colored.photo_frame_color = "#112233"; assert.doesNotThrow(() => validateProject(colored));
+  const badColor = base(); badColor.photo_frame_color = "red"; assert.throws(() => validateProject(badColor), /Sicherungsdatei/);
 });
 
-test("photoWidthMm follows the number of photos and the frame switch", async () => {
+test("photoWidthMm follows the number of photos and the frame switch, on months and on the cover alike", async () => {
   const { photoWidthMm } = await import("../src/photos/sync.js");
-  const mk = (n, frame) => ({ photo_frame: frame, slots: { "03": Array.from({ length: n }, (_, i) => `p${i}`) }, photos: Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, {}])) });
+  const mk = (n, frame, page = "03") => ({ photo_frame: frame, slots: { [page]: Array.from({ length: n }, (_, i) => `p${i}`) }, photos: Object.fromEntries(Array.from({ length: n }, (_, i) => [`p${i}`, {}])) });
   assert.equal(photoWidthMm(mk(4, true), "03"), 105);
   assert.equal(photoWidthMm(mk(8, true), "03"), 58.1);
   assert.equal(photoWidthMm(mk(8, false), "03"), 63.8);
   assert.equal(photoWidthMm(mk(12, true), "03"), 58.1);
-  assert.equal(photoWidthMm(mk(1, true), "cover"), 303);
+  assert.equal(photoWidthMm(mk(1, true, "cover"), "cover"), 190);
+  assert.equal(photoWidthMm(mk(4, true, "cover"), "cover"), 105);
 });
 
 test("validateProject: hand-placed layouts", () => {
@@ -120,4 +145,8 @@ test("validateProject: hand-placed layouts", () => {
   for (const bad of [{ "13": [{ cx: 1, cy: 1, pw: 90, rot: 0 }] }, { "03": [] }, { "03": [{ cx: 1, cy: 1, pw: 5, rot: 0 }] }, { "03": [{ cx: "a", cy: 1, pw: 90, rot: 0 }] }, { "03": [{ cx: 1, cy: 1, pw: 90, rot: 90 }] }]) {
     const p = base(); p.layouts = bad; assert.throws(() => validateProject(p), /Sicherungsdatei/);
   }
+});
+
+test("a hand-made cover arrangement survives a backup", () => {
+  assert.doesNotThrow(() => validateProject({ name: "K", year: 2027, holidays: [], closing_days: [], scenes: { seasons: {}, cover_frame_color: "#112233" }, slots: {}, photos: {}, layouts: { cover: [{ cx: 1, cy: 1, pw: 100, rot: 0 }] } }));
 });

@@ -2,19 +2,17 @@ import { ruleDate, formatDate } from "../rules.js";
 import { STATES } from "../holidays_api.js";
 import { loadHolidays } from "../holidays_sync.js";
 import { resolveYear } from "../app.js";
-import { esc } from "../dom.js";
+import { esc, hint } from "../dom.js";
 
 
 export const holidaySection = {
   id: "holidays", title: "Feiertage",
   render(box, { project, update }) {
     const year = () => resolveYear(project.year);
-    box.innerHTML = `<h2>Feiertage und besondere Tage</h2>
+    box.innerHTML = `<h2>Feiertage und besondere Tage ${hint("Beim Wechsel des Bundeslands werden die gesetzlichen Feiertage automatisch von openholidaysapi.org (offene Daten) geladen. Übertragen werden nur Jahr und Bundesland. Mit dem Haken in der ersten Spalte bestimmst du, welche Tage im Kalender erscheinen. Feiertage sind orange, andere Tage blau; an Feiertagen unter der Woche ist die Kita zu.")}</h2>
       <label>Bundesland
         <select id="state">${STATES.map(s => `<option value="${s.code}" ${s.code === project.state ? "selected" : ""}>${s.name}</option>`).join("")}</select></label>
       <p id="holiday-status" class="hint" role="status"></p>
-      <p class="hint">Beim Wechsel des Bundeslands werden die gesetzlichen Feiertage automatisch von openholidaysapi.org (offene Daten) geladen. Übertragen werden nur Jahr und Bundesland.
-        Mit dem Haken in der ersten Spalte bestimmst du, welche Tage im Kalender erscheinen. Feiertage sind orange, andere Tage blau; an Feiertagen unter der Woche ist die Kita zu.</p>
       <table id="holidays"><thead><tr><th title="Im Kalender anzeigen">Zeigen</th><th>Name</th><th title="Gesetzlicher Feiertag">Feiertag</th><th>Datum</th></tr></thead><tbody></tbody></table>
       <p><button id="add-holiday">+ Hinzufügen</button></p>`;
     const body = box.querySelector("tbody"), status = box.querySelector("#holiday-status");
@@ -40,7 +38,8 @@ export const holidaySection = {
     const iso = h => { try { return ruleDate(year(), h).toISOString().slice(0, 10); } catch { return ""; } };
     const draw = () => {
       body.replaceChildren();
-      project.holidays.forEach((h, i) => {
+      const sorted = project.holidays.map((h, i) => ({ h, i })).sort((a, b) => iso(a.h).localeCompare(iso(b.h)));
+      sorted.forEach(({ h, i }) => {
         const tr = document.createElement("tr");
         tr.className = h.off ? "off" : "";
         // standard entries only show their date; the user's own entries (custom) get a date picker and a delete button

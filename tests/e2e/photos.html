@@ -28,7 +28,7 @@ const dnd = (from, to) => { const dt = new (win().DataTransfer)(); const ev = (t
   const before = doc().getElementById("view").dataset.n;
   dnd(first, slot(1));
   await until(() => project().slots["03"][1] === id, "placed in slot 2");
-  await until(() => doc().getElementById("crop-rotate-cw"), "editor opens right after placing");
+  await until(() => doc().querySelectorAll("#overlay .photo").length > 0, "editor opens right after placing");
   const order = doc().querySelector("#tray").compareDocumentPosition(doc().getElementById("slots"));
   if (!(order & 4)) throw new Error("the tray must come before the slots");
   await until(() => thumbs().length === 4, "tray shrank");
@@ -39,12 +39,16 @@ const dnd = (from, to) => { const dt = new (win().DataTransfer)(); const ev = (t
   await until(() => project().slots["03"][0] === second, "second placed");
   dnd(slot(0), slot(1));
   await until(() => project().slots["03"][0] === id && project().slots["03"][1] === second, "swapped");
-  // crop: rotate button + zoom changes the stored settings
-  slot(0).click();
-  await until(() => doc().getElementById("crop-rotate-cw"), "crop panel");
-  doc().getElementById("crop-rotate-cw").click();
+  // crop: the big editor's rotate button changes the stored settings
+  const overlayPhoto = () => doc().querySelectorAll("#overlay .photo")[0];
+  const centre = el => { const r = el.getBoundingClientRect(); return [r.left + r.width / 2, r.top + r.height / 2]; };
+  const click = el => { const [x, y] = centre(el); el.setPointerCapture = () => {}; const ev = t => new (win().PointerEvent)(t, { bubbles: true, pointerId: 1, clientX: x, clientY: y });
+    el.dispatchEvent(ev("pointerdown")); el.dispatchEvent(ev("pointerup")); };
+  click(overlayPhoto());
+  await until(() => doc().getElementById("lay-rotate-cw").disabled === false, "big editor selects the photo");
+  doc().getElementById("lay-rotate-cw").click();
   await until(() => project().photos[id].crop?.rotate === 90, "rotated");
-  doc().getElementById("crop-reset").click();
+  doc().getElementById("lay-crop-reset").click();
   await until(() => !project().photos[id].crop?.rotate, "reset");
   // free a slot by dropping it back on the tray
   dnd(slot(1), doc().getElementById("tray"));

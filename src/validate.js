@@ -13,6 +13,19 @@ const iso = v => {
 };
 const check = ok => { if (!ok) fail(); };
 const FONT_KEYS = ["sans", "serif", "quicksand", "patrick", "pacifico", "greatvibes", "amatic"];
+const PATTERNS = ["none", "twigs", "dots", "stripes", "zigzag", "triangles", "honeycomb", "waves", "fans", "diamonds", "terrazzo"];
+
+/** Fields shared by a season and by a bg_year/bg_months override: the background's image/pattern/frame colour. */
+function bgFields(k, v, imageRe) {
+  if (k === "crop") { check(isObj(v)); for (const [ck, cv] of Object.entries(v)) check(["rotate", "zoom", "offset_x", "offset_y"].includes(ck) && num(cv, -360, 360)); return true; }
+  if (k === "image") { check(typeof v === "string" && imageRe.test(v)); return true; }
+  if (k === "pattern") { check(PATTERNS.includes(v)); return true; }
+  if (k === "pattern_base" || k === "pattern_color") { check(colour(v)); return true; }
+  if (k === "pattern_opacity") { check(num(v, 0, 1)); return true; }
+  if (k === "pattern_scale") { check(num(v, 0.1, 10)); return true; }
+  if (k === "frame_color") { check(colour(v)); return true; }
+  return false;
+}
 
 function holiday(h) {
   check(isObj(h) && str(h.name) && (h.holiday === undefined || typeof h.holiday === "boolean") && (h.off === undefined || typeof h.off === "boolean"));
@@ -37,11 +50,15 @@ function season(s) {
     else if (k === "clouds") check(int(v, 0, 50));
     else if (k === "decoration_count") check(int(v, 0, 1000));
     else if (k === "sun") check(typeof v === "boolean");
-    else if (k === "crop") { check(isObj(v)); for (const [ck, cv] of Object.entries(v)) check(["rotate", "zoom", "offset_x", "offset_y"].includes(ck) && num(cv, -360, 360)); }
-    else if (k === "image") check(typeof v === "string" && /^bg_(winter|spring|summer|autumn)$/.test(v));
     else if (k === "seed") check(v === null || int(v, 0, 2 ** 31));
-    else fail();
+    else if (!bgFields(k, v, /^bg_(winter|spring|summer|autumn)$/)) fail();
   }
+}
+
+/** bg_year or one bg_months[key]: only the background override fields, no scene colours. */
+function bgInstance(o, imageRe) {
+  check(isObj(o));
+  for (const [k, v] of Object.entries(o)) if (!bgFields(k, v, imageRe)) fail();
 }
 
 export function validateProject(p) {
@@ -54,7 +71,16 @@ export function validateProject(p) {
   check(isObj(p.scenes) && isObj(p.scenes.seasons));
   Object.values(p.scenes.seasons).forEach(season);
   if (p.scenes.cover_bg !== undefined) check(colour(p.scenes.cover_bg));
+  if (p.scenes.cover_frame_color !== undefined) check(colour(p.scenes.cover_frame_color));
   if (p.scenes.cover_uses_scenes !== undefined) check(typeof p.scenes.cover_uses_scenes === "boolean");
+  if (p.scenes.cover_badges !== undefined) check(typeof p.scenes.cover_badges === "boolean");
+  if (p.scenes.scope !== undefined) check(["season", "month", "year"].includes(p.scenes.scope));
+  if (p.scenes.mode !== undefined) check(["scene", "pattern", "image"].includes(p.scenes.mode));
+  if (p.scenes.bg_year !== undefined) bgInstance(p.scenes.bg_year, /^bg_year$/);
+  if (p.scenes.bg_months !== undefined) {
+    check(isObj(p.scenes.bg_months));
+    for (const [mk, v] of Object.entries(p.scenes.bg_months)) { check(/^(0[1-9]|1[0-2])$/.test(mk)); bgInstance(v, new RegExp(`^bg_month_${mk}$`)); }
+  }
   check(isObj(p.slots) && Object.values(p.slots).every(a => Array.isArray(a) && a.length <= 12 && a.every(x => x === null || str(x, 40))));
   check(isObj(p.photos));
   for (const ph of Object.values(p.photos)) {
@@ -65,6 +91,7 @@ export function validateProject(p) {
         if (k === "note") check(str(v, 1000));
         else if (k === "disabled") check(typeof v === "boolean");
         else if (["rotate", "zoom", "offset_x", "offset_y"].includes(k)) check(num(v, -360, 360));
+        else if (k === "flip_h" || k === "flip_v") check(typeof v === "boolean");
         else fail();
       }
     }
@@ -76,10 +103,11 @@ export function validateProject(p) {
   }
   if (p.print !== undefined) { check(isObj(p.print)); for (const [k, v] of Object.entries(p.print)) check(["bleed_mm", "binding_mm", "jpeg_quality", "min_dpi"].includes(k) && num(v, 0, 1000)); }
   if (p.photo_frame !== undefined) check(typeof p.photo_frame === "boolean");
+  if (p.photo_frame_color !== undefined) check(colour(p.photo_frame_color));
   if (p.layouts !== undefined) {
     check(isObj(p.layouts));
     for (const [page, a] of Object.entries(p.layouts)) {
-      check(/^(0[1-9]|1[0-2])$/.test(page) && Array.isArray(a) && a.length >= 1 && a.length <= 12);
+      check(/^(cover|0[1-9]|1[0-2])$/.test(page) && Array.isArray(a) && a.length >= 1 && a.length <= 12);
       for (const b of a) check(isObj(b) && num(b.cx, -100, 400) && num(b.cy, -100, 300) && num(b.pw, 10, 400) && (b.ph === undefined || num(b.ph, 5, 500)) && num(b.rot, -45, 45) && (b.portrait === undefined || typeof b.portrait === "boolean") && (b.z === undefined || int(b.z, 0, 11)));
     }
   }

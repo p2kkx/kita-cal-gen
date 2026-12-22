@@ -8,9 +8,9 @@ const fire = (el, type = "input") => el.dispatchEvent(new Event(type, { bubbles:
 (async () => {
   await until(() => doc().getElementById("status")?.textContent === "Bereit", "ready", 120000);
   const sc = () => win().calGen.state.project.scenes;
-  [...doc().querySelectorAll("#nav button")].find(b => b.textContent === "Hintergründe").click();
+  [...doc().querySelectorAll("#nav button")].find(b => b.textContent === "Gestaltung").click();
   await until(() => doc().querySelector(".seasons"), "backgrounds section");
-  const season = doc().querySelector(".seasons [data-season=summer]");
+  const season = doc().querySelector("#inst-tabs [data-k=summer]");
   season.click();
   await until(() => doc().getElementById("page").value === "07", "preview jumps to a summer month");
   const first = await until(() => doc().getElementById("view").dataset.n, "preview");
@@ -43,9 +43,35 @@ const fire = (el, type = "input") => el.dispatchEvent(new Event(type, { bubbles:
   doc().getElementById("reset-season").click();
   await until(() => sc().seasons.summer.sky === "#9FD8F7", "season reset");
   if (sc().seasons.winter.sky !== "#222222") throw new Error("other season must stay");
+  // the tabs follow the page switcher, and cover settings show the cover
+  const q = s => doc().querySelector(s), all = s => [...doc().querySelectorAll(s)];
+  const page = q("#page");
+  page.value = "01"; page.onchange();
+  if (q("#inst-tabs .active").dataset.k !== "winter") throw new Error("the season tab must follow the page switcher");
+  if (all("[data-k=summer]").length !== 1) throw new Error("season tabs must appear once");
+  const picker = q("#cover-bg");
+  fire(Object.assign(picker, { value: "#00ff00" }));
+  if (!picker.isConnected) throw new Error("the colour picker must survive the jump to the cover");
+  await until(() => doc().getElementById("page").value === "cover", "cover settings show the cover");
+  // per month: numbers 1-12 in order, no season colours, the preview follows
+  q("#scope-tabs [data-k=month]").click();
+  if (all("#inst-tabs button").map(b => b.textContent).join() !== "1,2,3,4,5,6,7,8,9,10,11,12") throw new Error("month tabs: " + all("#inst-tabs button").map(b => b.textContent));
+  if (q("#color-fields") || q("#reset-season")) throw new Error("season colours only belong to landscapes per season");
+  q("#inst-tabs [data-k='10']").click();
+  await until(() => doc().getElementById("page").value === "10" && q("#inst-tabs .active").textContent === "10", "October shown");
+  q("#mode-tabs [data-k=pattern]").click();
+  q("[data-pattern=dots]").click();
+  await until(() => sc().bg_months["10"].pattern === "dots" && q("[data-pattern=dots].active"), "pattern stored for October only");
+  fire(Object.assign(q("[data-inst-k=frame_color]"), { value: "#123456" }));
+  await until(() => sc().bg_months["10"].frame_color === "#123456", "frame colour of October");
+  q("#scope-tabs [data-k=season]").click();
+  if (q("#color-fields")) throw new Error("no season colours for patterns");
+  q("#mode-tabs [data-k=scene]").click();
+  if (!q("#color-fields")) throw new Error("season colours are back for landscapes");
+  q("#mode-tabs [data-k=image]").click();
   // uploaded background replaces the generator
   const img = await new Promise(r => { const c = Object.assign(document.createElement("canvas"), { width: 600, height: 400 }); const x = c.getContext("2d"); x.fillStyle = "#ff00ff"; x.fillRect(0, 0, 600, 400); c.toBlob(b => r(new File([b], "bg.png", { type: "image/png" }))); });
-  doc().querySelector(".seasons [data-season=summer]").click();
+  doc().querySelector("#inst-tabs [data-k=summer]").click();
   await until(() => doc().getElementById("bg-file"), "upload control");
   const before = doc().getElementById("view").dataset.n;
   const dt = new (win().DataTransfer)(); dt.items.add(img);
@@ -53,13 +79,32 @@ const fire = (el, type = "input") => el.dispatchEvent(new Event(type, { bubbles:
   await until(() => sc().seasons.summer.image === "bg_summer", "background image set");
   await until(() => doc().getElementById("crop-canvas"), "the photo editor is shown for the background");
   if (doc().getElementById("bg-thumb")) throw new Error("static preview should be replaced by the editor");
-  if (/ersetzen/.test(doc().getElementById("season-fields").textContent)) throw new Error("'Bild ersetzen' should be gone");
+  if (/Bild ersetzen/.test(doc().getElementById("inst-fields").textContent)) throw new Error("'Bild ersetzen' should be gone");
   doc().getElementById("crop-rotate-cw").click();
   await until(() => sc().seasons.summer.crop?.rotate === 90, "rotation stored with the season");
   await until(() => doc().getElementById("view").dataset.n !== before, "preview changed", 60000);
+  // the image also shows behind the photos of a month page
+  page.value = "07"; page.onchange();
+  await win().calGen.photos.addPhotos([img], "07");
+  win().calGen.update(p => { p.slots["07"] = [Object.keys(p.photos)[0]]; });
+  const corner = () => { const v = q("#view"), d = v.getContext("2d").getImageData(Math.round(v.width * 0.05), Math.round(v.height * 0.25), 1, 1).data; return d[0] > 200 && d[1] < 60 && d[2] > 200; };
+  await until(() => q("#view").dataset.mode === "bare" && corner(), "uploaded background behind the photos", 30000);
+  // a backup keeps backgrounds of every scope
+  q("#scope-tabs [data-k=year]").click();
+  const yearFile = await until(() => q("#bg-file"), "upload control for the year");
+  const dt2 = new (win().DataTransfer)(); dt2.items.add(img); yearFile.files = dt2.files; fire(yearFile, "change");
+  await until(() => sc().bg_year?.image === "bg_year" && q("#crop-canvas"), "year image set");
+  const zip = await win().calGen.backup.exportZip(true);
+  await win().calGen.backup.importZip(new File([zip], "b.zip"));
+  const db = await new Promise((r, j) => { const o = indexedDB.open("cal-gen-web"); o.onsuccess = () => r(o.result); o.onerror = () => j(o.error); });
+  const keys = await new Promise(r => { const g = db.transaction("photos").objectStore("photos").getAllKeys(); g.onsuccess = () => r(g.result); });
+  if (!keys.includes("bg_year") || !keys.includes("bg_summer")) throw new Error("backgrounds lost in the backup: " + keys);
+  q("#scope-tabs [data-k=season]").click();
+  q("#inst-tabs [data-k=summer]").click();
+  await until(() => q("#bg-remove"), "summer image shown again");
   if (doc().getElementById("reroll")) throw new Error("the generator controls should be hidden while an image is used");
   doc().getElementById("bg-remove").click();
-  await until(() => sc().seasons.summer.image === undefined && doc().getElementById("reroll"), "image removed, generator back");
+  await until(() => sc().seasons.summer.image === undefined && q("#bg-file"), "image removed");
   document.getElementById("out").textContent = "PASS backgrounds";
 })().catch(e => { document.getElementById("out").textContent = "FAIL " + e.message; });
 </script>

@@ -8,7 +8,8 @@
 </head>
 <body>
 <aside id="side">
-  <h1>Kita Kalender Generator <button id="info" title="Über dieses Programm" aria-label="Info">ⓘ</button></h1>
+  <h1>Kita Kalender Generator <button id="info" title="Über dieses Programm" aria-label="Info"><svg viewBox="0 0 16 16" width="16" height="16" fill="none" stroke="currentColor" stroke-width="1.3" stroke-linecap="round" aria-hidden="true"><circle cx="8" cy="8" r="7"/><path d="M8 7.2v4"/><path d="M8 4.6v.01" stroke-width="1.8"/></svg></button></h1>
+  <p id="mobile-notice">Am PC lässt sich der Kalender leichter bearbeiten, besonders die Fotos.</p>
   <nav id="nav"></nav>
   <div id="pager">
     <button id="prev" title="Vorherige Seite">◀</button>
@@ -30,13 +31,25 @@
     <div id="loading" role="status"><div class="spinner"></div><progress id="loading-bar" max="5" value="0" aria-label="Ladefortschritt"></progress><p id="loading-text">Editor wird vorbereitet …</p></div>
   </div>
   <div id="lay-tools" hidden>
-    <label>Größe <input id="lay-size" type="range" min="30" max="200" step="1"> <span id="lay-size-v"></span></label>
-    <label>Drehung <input id="lay-rot" type="range" min="-45" max="45" step="0.5"> <span id="lay-rot-v"></span></label>
-    <label><input id="lay-portrait" type="checkbox"> Hochformat</label>
-    <span class="group">Ebene <button id="lay-back" title="Eine Ebene nach hinten">▼ hinter</button><button id="lay-front" title="Eine Ebene nach vorn">▲ vor</button></span>
-    <span class="grow"></span>
-    <label><input id="lay-final" type="checkbox"> Fertige Seite zeigen</label>
-    <select id="lay-arrange" aria-label="Anordnung"></select>
+    <span class="group" id="lay-image-tools">
+      <button id="lay-rotate-ccw" title="Bild gegen den Uhrzeigersinn drehen">⟲</button>
+      <button id="lay-rotate-cw" title="Bild im Uhrzeigersinn drehen">⟳</button>
+      <button id="lay-flip-h" title="Bild horizontal spiegeln"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><line x1="10" y1="2" x2="10" y2="18" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 2"/><path d="M8.5 10H2.5M2.5 10l3-3M2.5 10l3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.5 10H17.5M17.5 10l-3-3M17.5 10l-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></svg></button>
+      <button id="lay-flip-v" title="Bild vertikal spiegeln"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><g transform="rotate(90 10 10)"><line x1="10" y1="2" x2="10" y2="18" stroke="currentColor" stroke-width="1.3" stroke-dasharray="2 2"/><path d="M8.5 10H2.5M2.5 10l3-3M2.5 10l3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/><path d="M11.5 10H17.5M17.5 10l-3-3M17.5 10l-3 3" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round"/></g></svg></button>
+      <button id="lay-back" title="Eine Ebene nach hinten"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><rect x="7" y="7" width="11" height="11" rx="1.5" fill="currentColor"/><rect x="2" y="2" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="1.6" fill="#fff"/></svg></button>
+      <button id="lay-front" title="Eine Ebene nach vorn"><svg viewBox="0 0 20 20" width="16" height="16" fill="none" aria-hidden="true"><rect x="2" y="2" width="11" height="11" rx="1.5" stroke="currentColor" stroke-width="1.6" fill="#fff"/><rect x="7" y="7" width="11" height="11" rx="1.5" fill="currentColor"/></svg></button>
+      <button id="lay-crop-reset" title="Drehung, Zoom, Verschieben und Spiegelung des Bildinhalts zurücksetzen">Reset</button>
+    </span>
+    <span class="group">
+      <label>Größe <input id="lay-size" type="range" min="30" max="200" step="1"> <span id="lay-size-v"></span></label>
+      <label>Drehung <input id="lay-rot" type="range" min="-45" max="45" step="0.5"> <span id="lay-rot-v"></span></label>
+      <label><input id="lay-portrait" type="checkbox"> Hochformat</label>
+    </span>
+    <span class="group"><label>Notiz <input id="lay-note" type="text" placeholder="z. B. wer zu sehen ist"></label></span>
+    <span class="group">
+      <label><input id="lay-final" type="checkbox"> Fertige Seite zeigen</label>
+      <select id="lay-arrange" aria-label="Anordnung"></select>
+    </span>
   </div>
 </main>
 <script>

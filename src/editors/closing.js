@@ -1,10 +1,9 @@
-import { esc } from "../dom.js";
+import { esc, hint } from "../dom.js";
 
 export const closingSection = {
   id: "closing", title: "Schließtage",
   render(box, { project, update }) {
-    box.innerHTML = `<h2>Schließtage der Kita</h2>
-      <p class="hint">„Bis“ leer lassen (oder gleich „Von“) für einen einzelnen Tag. Bei Zeiträumen erscheint jeder Tag mit einer Blase.</p>
+    box.innerHTML = `<h2>Schließtage der Kita ${hint("„Bis“ leer lassen (oder gleich „Von“) für einen einzelnen Tag. Bei Zeiträumen erscheint jeder Tag mit einer Blase.")}</h2>
       <table id="closing"><thead><tr><th>Name</th><th>Von</th><th>Bis</th><th></th></tr></thead><tbody></tbody></table>
       <p><button id="add-closing">+ Hinzufügen</button> <button id="reset-closing">Standard wiederherstellen</button></p>`;
     const body = box.querySelector("tbody");

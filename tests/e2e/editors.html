@@ -15,10 +15,10 @@ const open = name => [...doc().querySelectorAll("#nav button")].find(b => b.text
   const n = app().holidays.length;
   await until(() => doc().querySelectorAll("#holidays tbody tr").length === n, "holiday rows");
   doc().getElementById("add-holiday").click();
-  const row = await until(() => doc().querySelectorAll("#holidays tbody tr")[n], "new row");
+  const row = await until(() => doc().querySelector("#holidays tbody tr button")?.closest("tr"), "new row");  // sorted by date: not the last one
   const [, name, , date] = row.querySelectorAll("input");
   for (const gone of ["Regel", "Wert"]) if ([...doc().querySelectorAll("#holidays th")].some(th => th.textContent === gone)) throw new Error("column still there: " + gone);
-  if (doc().querySelectorAll("#holidays tbody tr:not(:last-child) button").length) throw new Error("standard entries must not have a delete button");
+  if (doc().querySelectorAll("#holidays tbody button").length !== 1) throw new Error("standard entries must not have a delete button");
   name.value = "Test day"; fire(name);
   date.value = "2027-12-24"; fire(date, "change");
   await until(() => app().holidays[n]?.name === "Test day" && app().holidays[n].fixed === "12-24" && app().holidays[n].custom, "custom holiday saved with a yearly date");

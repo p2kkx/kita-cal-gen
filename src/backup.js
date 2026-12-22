@@ -1,4 +1,5 @@
 import { downloadPdf } from "./app.js";
+import { hint } from "./dom.js";
 // Project backup: export / import as a ZIP. project.json restores everything. The other JSON files are
 // human-readable copies (calendar.json, scenes.json …); the CLI cannot read the dated holidays or the photo paths.
 // README.txt explains how to restore and names the app address.
@@ -7,7 +8,7 @@ import { getPhoto, replaceAll, clearAll, allPhotoIds } from "./store.js";
 import { validateProject } from "./validate.js";
 import { buildReadme, appUrl, APP_URL } from "./readme.js";
 import { REPO_URL } from "./info.js";
-import { buildImg } from "./photos/sync.js";
+import { buildImg, imageHolders } from "./photos/sync.js";
 
 const text = obj => new TextEncoder().encode(JSON.stringify(obj, null, 1) + "\n");
 const bytesOf = async id => new Uint8Array(await (await getPhoto(id)).arrayBuffer());
@@ -38,9 +39,9 @@ export async function importZip(file, { styleOnly = false } = {}) {
   const project = JSON.parse(new TextDecoder().decode(entry.bytes));
   validateProject(project);
   if (styleOnly) Object.assign(project, { photos: {}, slots: {}, year: Math.max(project.year, new Date().getFullYear() + 1) });
-  const bgIds = new Set(Object.values(project.scenes.seasons).map(s => s.image).filter(Boolean));
+  const bgIds = new Set(imageHolders(project.scenes).map(o => o.image));
   const photos = new Map(files.filter(f => f.path.startsWith("photos/")).map(f => [f.path.slice(7, -4), f.bytes]));
-  for (const s of Object.values(project.scenes.seasons)) if (s.image && !photos.has(s.image)) delete s.image;  // exported without photos
+  for (const o of imageHolders(project.scenes)) if (!photos.has(o.image)) { delete o.image; delete o.crop; }  // exported without photos
   for (const id of Object.keys(project.photos)) if (!photos.has(id)) {  // exported without photos: forget the missing ones
     delete project.photos[id];
     for (const slots of Object.values(project.slots)) slots.forEach((s, i) => { if (s === id) slots[i] = null; });
@@ -54,12 +55,9 @@ export const wipe = clearAll;
 export const loadSection = {
   id: "load", title: "Laden",
   render(box) {
-    box.innerHTML = `<h2>Vorhandenen Kalender laden</h2>
-      <p class="hint">Öffnet eine Sicherungsdatei (ZIP), die du unter „Speichern“ heruntergeladen hast.</p>
-      <p class="hint">Noch keine Sicherung vorhanden? Dann beginne einfach im Reiter „Projekt“.</p>
+    box.innerHTML = `<h2>Vorhandenen Kalender laden ${hint("Öffnet eine Sicherungsdatei (ZIP), die du unter „Speichern“ heruntergeladen hast. Noch keine Sicherung vorhanden? Dann beginne einfach im Reiter „Projekt“.")}</h2>
       <p><button id="import-btn" class="primary">Sicherungsdatei öffnen …</button></p>
-      <p><button id="import-style-btn">Ohne Fotos öffnen (nur Stil) …</button></p>
-      <p class="hint">Übernimmt Name, Farben, Hintergründe, Termine und Einstellungen, zum Beispiel vom letzten Jahr, aber keine Fotos. Ein vergangenes Jahr wird auf das nächste gesetzt.</p>
+      <p><button id="import-style-btn">Sicherungsdatei öffnen (nur Stil) …</button> ${hint("Übernimmt Name, Farben, Hintergründe, Termine und Einstellungen, zum Beispiel vom letzten Jahr, aber keine Fotos. Ein vergangenes Jahr wird auf das nächste gesetzt.")}</p>
       <input id="import-file" type="file" accept=".zip,application/zip" hidden>
       <p id="load-status" class="hint" role="status"></p>`;
     const input = box.querySelector("#import-file");
@@ -80,12 +78,11 @@ export const backupSection = {
   id: "backup", title: "Speichern",
   render(box, { project }) {
     box.innerHTML = `<h2>PDF für den Druck</h2>
-      <p><button id="download" class="primary">PDF herunterladen</button></p>
-      <p class="hint">Erzeugt den ganzen Kalender (Titelseite und 12 Monate) in voller Qualität. Das kann einen Moment dauern.</p>
+      <p><button id="download" class="primary">PDF herunterladen</button> ${hint("Erzeugt den ganzen Kalender (Titelseite und 12 Monate) in voller Qualität. Das kann einen Moment dauern.")}</p>
       <h2>Projekt sichern</h2>
-      <p class="hint"><b>Wichtig:</b> Alles liegt nur in diesem Browser. Wenn du Browserdaten löschst, den Rechner wechselst oder der Browser lange nicht benutzt wurde, ist es weg. Lade deshalb regelmäßig eine Sicherung herunter.</p>
-      <p><button id="export-photos" class="primary">Sicherung mit Fotos herunterladen</button></p>
-      <p><button id="export-plain">Sicherung ohne Fotos herunterladen</button></p>
+      <p class="warn"><b>Wichtig:</b> Alles liegt nur in diesem Browser. Wenn du Browserdaten löschst, den Rechner wechselst oder der Browser lange nicht benutzt wurde, ist es weg. Lade deshalb regelmäßig eine Sicherung herunter.</p>
+      <p><label><input id="export-with-photos" type="checkbox" checked> Fotos einbeziehen</label></p>
+      <p><button id="export-photos" class="primary">Projekt speichern</button></p>
       <p id="backup-status" class="hint"></p>`;
     box.querySelector("#download").onclick = e => downloadPdf(e.target);
     const status = box.querySelector("#backup-status");
@@ -97,7 +94,6 @@ export const backupSection = {
         status.textContent = "✓ Sicherung heruntergeladen.";
       } catch (e) { status.textContent = "⚠ Sicherung fehlgeschlagen: " + e.message; }
     };
-    box.querySelector("#export-photos").onclick = () => download(true);
-    box.querySelector("#export-plain").onclick = () => download(false);
+    box.querySelector("#export-photos").onclick = () => download(box.querySelector("#export-with-photos").checked);
   },
 };

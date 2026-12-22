@@ -1,24 +1,24 @@
 // "Photos" section: upload photos into the tray of the current page, drag them into the slots, crop them.
 import { putPhoto, getPhoto, deletePhoto } from "../store.js";
-import { mountCrop } from "./crop.js";
 import { workingCopy } from "./work.js";
 import { state, update, PAGES } from "../app.js";
 import { MAX_PHOTOS } from "./sync.js";
 import { AREA, autoLayout, shownIds, growLayout } from "./layout.js";
 import { templatesFor, templateItems, templateOf, cells } from "./templates.js";
+import { selectShown } from "./layout_editor.js";
+import { hint } from "../dom.js";
 
 const MAX_PX = 3500;  // long edge of the stored working copy
 const urls = new Map();
 let selected = null;  // tray photo chosen for click-to-place
-let cropId = null;    // placed photo shown in the crop panel
+let cropId = null;    // placed photo highlighted in the slot grid (selected in the big page editor)
 let active = null;    // the drawn photos panel: {box, page, redraw}
 let redrawCount = 0;
 export const redraws = () => redrawCount;
 
-const slotCount = page => (page === "cover" ? 1 : MAX_PHOTOS);
 const slotsOf = (project, page) => {
   const s = (project.slots[page] ||= []);
-  while (s.length < slotCount(page)) s.push(null);  // projects saved with 4 slots get the extra ones
+  while (s.length < MAX_PHOTOS) s.push(null);  // projects saved with fewer slots get the extra ones
   return s;
 };
 const thumb = async id => urls.get(id) || (urls.set(id, URL.createObjectURL(await getPhoto(id))), urls.get(id));
@@ -43,7 +43,7 @@ function moveZoom(e) {
 }
 const hideZoom = () => { zoomBox().style.display = "none"; };
 
-/** Show `id` in the crop editor below, as if its slot had been clicked (used when the big page editor selects a photo). */
+/** Highlight `id`'s slot in the grid (used when the big page editor selects a photo). */
 export function focusCrop(id) {
   cropId = id;
   if (active && active.box.isConnected && state.section === "photos" && state.page === active.page) active.redraw();
@@ -64,18 +64,17 @@ function drawTemplates(box, project, page, redraw) {
     b.onclick = () => { update(apply); redraw(); };
     box.append(b);
   };
-  choose("Automatisch", "<span>Auto</span>", !layout, p => { delete p.layouts?.[page]; });
+  choose("Frei", "<span>Frei</span>", current === -1, p => {
+    const base = layout || autoLayout(n, framed);
+    // shortcut: a 0.0001mm nudge keeps this from ever matching a template exactly, so "Frei" always shows active once chosen; upgrade only if exact-position reproducibility ever matters.
+    (p.layouts ||= {})[page] = base.map((it, i) => (i === 0 ? { ...it, cx: it.cx + 0.0001 } : { ...it }));
+  });
   templatesFor(n).forEach((t, i) => {
     const [w, h] = [t[0].length, t.length], ux = size.w / w, uy = size.h / h;
     const rects = cells(t).map(c => `<rect x="${c.x * ux + 3}" y="${c.y * uy + 3}" width="${c.w * ux - 6}" height="${c.h * uy - 6}"/>`).join("");
     choose(`Vorlage ${i + 1}`, `<svg viewBox="0 0 ${size.w} ${size.h}">${rects}</svg>`, current === i, p => { (p.layouts ||= {})[page] = templateItems(t, framed, size); });
   });
-  choose("Frei", "<span>Frei</span>", !!layout && current === -1, p => {
-    const base = layout || autoLayout(n, framed);
-    // shortcut: a 0.0001mm nudge keeps this from ever matching a template exactly, so "Frei" always shows active once chosen; upgrade only if exact-position reproducibility ever matters.
-    (p.layouts ||= {})[page] = base.map((it, i) => (i === 0 ? { ...it, cx: it.cx + 0.0001 } : { ...it }));
-  });
-  box.insertAdjacentHTML("beforeend", `<p class="hint">Vorlage wählen oder die Fotos auf der Seite frei verschieben. Das erste Foto bekommt den größten Platz.</p>`);
+  box.insertAdjacentHTML("beforeend", hint("Vorlage wählen oder die Fotos auf der Seite frei verschieben. Das erste Foto bekommt den größten Platz. Bei einer Vorlage tauschen zwei Fotos ihren Platz, wenn man eins auf das andere zieht."));
 }
 
 /** Store the files as photos of `page` ("cover" or "01".."12"); EXIF rotation is applied, the long edge is capped. */
@@ -105,12 +104,10 @@ export const photosSection = {
     box.innerHTML = `<h2>${page === "cover" ? "Titelbild" : "Fotos für " + document.querySelector(`#page option[value="${page}"]`).textContent.replace(/ \(\d+\)$/, "")}</h2>
       <h3>Ablage</h3>
       <div id="tray"><p class="hint empty">Fotos hierher ziehen oder <label class="link">Dateien wählen<input type="file" accept="image/*" multiple hidden></label></p></div>
-      <h3>Plätze</h3>
-      ${page === "cover" ? "" : `<label class="row check"><span>Fotos mit weißem Rahmen</span><input id="photo-frame" type="checkbox" ${project.photo_frame === false ? "" : "checked"}></label>`}
-      <div id="slots" class="${page === "cover" ? "cover" : "month"}"></div>
-      <p class="hint">Foto aus der Ablage in einen Platz ziehen (oder Foto anklicken, dann den Platz). Bis zu 12 Fotos pro Monat; die Anordnung passt sich der Anzahl an. Platz anklicken zum Bearbeiten: ziehen = verschieben, Mausrad = zoomen, ⟲ ⟳ = drehen.</p>
-      ${page === "cover" ? "" : `<h3>Anordnung</h3><div id="templates"></div>`}
-      <div id="crop"></div>
+      <h3>Plätze ${hint("Foto aus der Ablage in einen Platz ziehen (oder Foto anklicken, dann den Platz). Bis zu 12 Fotos; die Anordnung passt sich der Anzahl an. Zum Bearbeiten das Foto in der Vorschau anklicken.")}</h3>
+      <label class="row check"><span>Fotos mit Rahmen</span><input id="photo-frame" type="checkbox" ${project.photo_frame === false ? "" : "checked"}></label>
+      <div id="slots" class="month"></div>
+      <h3>Anordnung</h3><div id="templates"></div>
       <p><button id="photos-next" class="primary">Fertig – nächste Seite ▶</button></p>`;
     redrawCount++;
     const redraw = () => { this.render(box, { project }); };
@@ -134,7 +131,7 @@ export const photosSection = {
     slots.forEach((id, i) => {
       const el = document.createElement("div");
       el.className = "slot" + (id && cropId === id ? " current" : "") + (id && project.photos[id]?.crop?.disabled ? " off" : "");
-      el.innerHTML = id ? "" : `<span>${i + 1}</span>`;
+      el.innerHTML = id ? `<button class="slot-remove" title="Aus diesem Platz entfernen (kommt zurück in die Ablage)">×</button>` : `<span>${i + 1}</span>`;
       if (id) { thumb(id).then(u => { el.style.backgroundImage = `url(${u})`; }); el.draggable = true; }
       el.ondragstart = e => e.dataTransfer.setData("text/plain", JSON.stringify({ id, from: i }));
       el.ondragover = e => e.preventDefault();
@@ -145,18 +142,26 @@ export const photosSection = {
         update(p => { const s = slotsOf(p, page); if (d.from === "tray") s[i] = d.id; else [s[d.from], s[i]] = [s[i], s[d.from]]; growLayout(p, page); });
         cropId = d.id;  // show the editor right away
         redraw();
+        selectShown(cropId);
       };
       el.onclick = () => {
         if (selected) { place(selected, i); cropId = selected; selected = null; }
-        else if (id) cropId = id; else return;
+        else if (id) {
+          if (project.photos[id]?.crop?.disabled) update(p => { delete p.photos[id].crop.disabled; });  // the big editor cannot reach a left-out photo: re-enable it here
+          cropId = id;
+        } else return;
         redraw();
+        selectShown(cropId);
       };
+      el.querySelector(".slot-remove")?.addEventListener("click", e => {
+        e.stopPropagation();
+        update(p => { slotsOf(p, page)[i] = null; });  // back to the tray: just not in any slot any more
+        if (cropId === id) cropId = null;
+        redraw();
+      });
       slotsEl.append(el);
     });
-
-    const crop = box.querySelector("#crop");
-    if (cropId && slots.includes(cropId)) mountCrop(crop, { project, id: cropId, page, update });
-    else cropId = null;
+    if (!slots.includes(cropId)) cropId = null;
 
     const tray = box.querySelector("#tray");
     const placed = new Set(Object.values(project.slots).flat());

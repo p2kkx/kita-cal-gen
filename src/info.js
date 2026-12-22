@@ -14,7 +14,7 @@ export function showInfo(project) {
     <p class="hint">Zwei Verbindungen gibt es trotzdem: Beim Start lädt die Seite das Python-Laufzeitsystem von cdn.jsdelivr.net. Beim Laden der Feiertage gehen
     Jahr und Bundesland an openholidaysapi.org. Fotos, Namen und Schließtage werden nie übertragen.</p>
     <h3>Druckdaten</h3>
-    <p>Das PDF ist für den Druck optimiert (z. B. bei SAXOPRINT, A3-Wandkalender mit Wire-O-Bindung):</p>
+    <p>Das PDF ist für den Druck optimiert (A3-Wandkalender mit Wire-O-Bindung):</p>
     <table class="info-table">
       <tr><td>Endformat</td><td>297 × 420 mm (DIN A3, hoch)</td></tr>
       <tr><td>Beschnitt</td><td>${esc(p.bleed_mm)} mm → Datenformat ${297 + 2 * Number(p.bleed_mm)} × ${420 + 2 * Number(p.bleed_mm)} mm, mit Endformat-Box (TrimBox)</td></tr>

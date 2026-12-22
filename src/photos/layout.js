@@ -53,8 +53,8 @@ export function frameSize(pw, framed, portrait = false, ph) {
   return { w: pw + 2 * f.side, h: photoHeight(pw, portrait, ph) + f.top + f.bot, ...f };
 }
 
-/** Photo ids shown on a month page, in print order (empty slots are skipped, like the renderer does). */
-export const shownIds = (p, page) => (page === "cover" ? [] : (p.slots[page] || []).filter(id => id && p.photos[id] && !p.photos[id].crop?.disabled).slice(0, 12));
+/** Photo ids shown on a page ("cover" or a month), in print order (empty slots are skipped, like the renderer does). */
+export const shownIds = (p, page) => (p.slots[page] || []).filter(id => id && p.photos[id] && !p.photos[id].crop?.disabled).slice(0, 12);
 
 /** The hand-placed layout item of a photo, or null while the month is arranged automatically. */
 export function layoutItem(p, page, id) {
@@ -64,7 +64,6 @@ export function layoutItem(p, page, id) {
 
 /** Crop aspect (width / height) of a photo on its page. */
 export function photoAspect(p, page, id) {
-  if (page === "cover") return 303 / 213;
   const item = layoutItem(p, page, id);
   return item ? item.pw / photoHeight(item.pw, item.portrait, item.ph) : 3 / 2;
 }
@@ -75,4 +74,15 @@ export function photoAspect(p, page, id) {
 export function growLayout(p, page) {
   const lay = p.layouts?.[page], n = shownIds(p, page).length;
   if (lay && lay.length === n - 1) p.layouts[page] = [...lay, autoLayout(n, p.photo_frame !== false)[n - 1]];
+}
+
+/** Main season (most days) of each month, January first; kept equal to render_core.season_spans by tests/test_photo_layouts.py */
+export const MONTH_SEASON = ["winter", "winter", "winter", "spring", "spring", "spring", "summer", "summer", "summer", "autumn", "autumn", "autumn"];
+
+/** Photo frame colour of a page, mirroring render_core.frame_color_for(). */
+export function frameColor(p, page) {
+  const sc = p.scenes, scope = sc.scope || "season";
+  const own = page === "cover" ? sc.cover_frame_color || (scope === "year" && sc.bg_year?.frame_color)
+    : (scope === "year" ? sc.bg_year : scope === "month" ? sc.bg_months?.[page] : sc.seasons[MONTH_SEASON[Number(page) - 1]])?.frame_color;
+  return own || p.photo_frame_color || "#ffffff";
 }

@@ -6,6 +6,7 @@ import { closingSection } from "./editors/closing.js";
 import { photosSection, addPhotos, redraws } from "./photos/tray.js";
 import { backgroundSection } from "./editors/backgrounds.js";
 import { printSection } from "./editors/print.js";
+import { notesSection } from "./editors/notes.js";
 import { loadSection, backupSection, exportZip, importZip, wipe } from "./backup.js";
 import { unzipBlob } from "./render.js";
 import { renderOverlay, initLayoutTools } from "./photos/layout_editor.js";
@@ -15,9 +16,10 @@ import { ensureHolidays } from "./holidays_sync.js";
 import { showInfo } from "./info.js";
 import { initResizer } from "./resizer.js";
 import { buildImg, photoFiles, enabledCount } from "./photos/sync.js";
+import { initCat } from "./cat.js";
 
 export const PAGES = ["cover", ...Array.from({ length: 12 }, (_, i) => String(i + 1).padStart(2, "0"))];
-const PAGE_LABEL = ["Titelseite", "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
+export const PAGE_LABEL = ["Titelseite", "Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "August", "September", "Oktober", "November", "Dezember"];
 const $ = id => document.getElementById(id);
 
 export const state = { project: null, page: "cover", sections: [], final: false };  // final: show the finished page with its photos instead of the photo editor
@@ -68,7 +70,8 @@ function pageSignature(page, bare) {
   return JSON.stringify({
     year: resolveYear(p.year), fonts: p.fonts, colors: p.colors, print: p.print, scenes: p.scenes, bg: backgroundVersion(), slots: bare ? null : p.slots[page],
     photos: Object.fromEntries(ids.map(id => [id, p.photos[id]])),
-    ...(month ? { holidays: p.holidays, closing_days: p.closing_days, ...(bare ? {} : { photo_frame: p.photo_frame, layout: p.layouts?.[page] }) } : { name: p.name }),
+    ...(bare ? {} : { photo_frame: p.photo_frame, photo_frame_color: p.photo_frame_color, layout: p.layouts?.[page] }),
+    ...(month ? { holidays: p.holidays, closing_days: p.closing_days } : { name: p.name }),
   });
 }
 
@@ -85,7 +88,7 @@ export function requestPreview(immediate = false) {
       else {
         clearTimeout(spinnerTimer);
         spinnerTimer = setTimeout(() => { if (!starting) setLoading(true, "Seite wird erstellt …"); }, 250);  // no blinking for quick renders
-        const blob = await render(renderProject(bare ? page : null), [page], { files: bare ? [] : await photoFiles(state.project, [page]), clearImg: true, preview: true });
+        const blob = await render(renderProject(bare ? page : null), [page], { files: await photoFiles(state.project, bare ? [] : [page]), clearImg: true, preview: true });
         if (!blob) return;  // a newer request replaced this one
         renderCount++;
         cache.set(key, { sig, blob });
@@ -139,6 +142,7 @@ function showSection(id) {
 }
 
 async function main() {
+  initCat();
   initResizer($("resizer"));
   watchResize();
   initLayoutTools();
@@ -158,6 +162,7 @@ async function main() {
   registerSection(photosSection);
   registerSection(backgroundSection);
   registerSection(printSection);
+  registerSection(notesSection);
   registerSection(backupSection);
   window.calGen = { state, update, renderAll, previewPending, requestPreview, renders: () => renderCount, ensureHolidays: () => ensureHolidays(state.project, update), photos: { addPhotos, redraws }, backup: { exportZip: w => exportZip(state.project, w), importZip, wipe, readZip: unzipBlob } };  // handle for the browser tests
   window.calGen.persistRequested = true;

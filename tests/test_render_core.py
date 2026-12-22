@@ -128,6 +128,69 @@ class DateRule(unittest.TestCase):
         self.assertEqual(render_core.events_for(2028, rule, []), {})
 
 
+class PhotoCropExtras(unittest.TestCase):
+    """Mirroring and the frame colour, applied through the same img.json-style crop channel as rotate/zoom/offset."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        from PIL import Image
+        cls.root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(cls.root, "03_maerz"))
+        Image.effect_noise((2400, 1600), 60).convert("RGB").save(os.path.join(cls.root, "03_maerz", "1_a.jpg"), quality=90)
+
+    def render_with(self, img):
+        project = {**default_project(), "img": {"images": {"03_maerz/1_a.jpg": img}}}
+        return raster(write_tmp(render_core.render_pdf(project, ["03"], self.root)), 1)
+
+    def test_flip_h_and_flip_v_change_the_page_and_are_independent(self):
+        plain = self.render_with({})
+        looks = {plain, self.render_with({"flip_h": True}), self.render_with({"flip_v": True}), self.render_with({"flip_h": True, "flip_v": True})}
+        self.assertEqual(len(looks), 4)
+
+    def test_frame_colour_changes_the_page_and_defaults_to_white(self):
+        colored = raster(write_tmp(render_core.render_pdf({**default_project(), "photo_frame_color": "#2255AA"}, ["03"], self.root)), 1)
+        self.assertNotEqual(colored, self.render_with({}))
+
+    def test_frame_colour_does_not_leak_into_the_next_render(self):
+        render_core.render_pdf({**default_project(), "photo_frame_color": "#2255AA"}, ["03"], self.root)
+        render_core.render_pdf(default_project(), ["03"], self.root)
+        self.assertEqual(render_core.PHOTO_FRAME_COLOR, render_core.white)
+
+
+class CoverMultiPhoto(unittest.TestCase):
+    """The cover now arranges 1..12 photos the same way a month page does, instead of one full-bleed image."""
+
+    @classmethod
+    def setUpClass(cls):
+        import tempfile
+        from PIL import Image
+        cls.root = tempfile.mkdtemp()
+        os.makedirs(os.path.join(cls.root, "cover"))
+        for name, seed in [("1_a.jpg", 10), ("2_b.jpg", 20)]:
+            Image.effect_noise((2400, 1600), seed).convert("RGB").save(os.path.join(cls.root, "cover", name), quality=90)
+
+    def render_with(self, files):
+        import shutil
+        d = os.path.join(self.root, "only")
+        if os.path.isdir(d):
+            shutil.rmtree(d)
+        os.makedirs(os.path.join(d, "cover"))
+        for name in files:
+            shutil.copy(os.path.join(self.root, "cover", name), os.path.join(d, "cover", name))
+        return raster(write_tmp(render_core.render_pdf(default_project(), ["cover"], d)), 1)
+
+    def test_one_and_two_cover_photos_render_differently(self):
+        self.assertNotEqual(self.render_with(["1_a.jpg"]), self.render_with(["1_a.jpg", "2_b.jpg"]))
+
+    def test_no_cover_photo_falls_back_to_the_four_seasons(self):
+        # a folder without a "cover" subdirectory: images_in() returns [] and the season fallback draws instead of raising
+        empty = os.path.join(self.root, "empty")
+        os.makedirs(empty, exist_ok=True)
+        pdf = write_tmp(render_core.render_pdf(default_project(), ["cover"], empty))
+        self.assertTrue(os.path.getsize(pdf) > 0)
+
+
 class Fonts(unittest.TestCase):
     def test_every_font_renders_and_looks_different(self):
         looks = {page_of({**default_project(), "fonts": {"title": k, "text": k}}) for k in render_core.FONTS}

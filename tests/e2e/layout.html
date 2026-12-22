@@ -43,7 +43,18 @@ const png = (w, h, color) => new Promise(r => { const c = Object.assign(document
   if ($("lay-rot-v").getBoundingClientRect().width !== w0 || $("lay-portrait").getBoundingClientRect().left !== x0r) throw new Error("rotation label changes the layout");
   $("lay-rot").value = 0; $("lay-rot").dispatchEvent(new Event("input"));
 
-  // while automatic/template arrangement is active, dragging a photo onto another one highlights it, then swaps them on drop
+  // clicking a slot in the sidebar moves the handles to that photo
+  doc().dispatchEvent(new Event("photos-changed"));  // redraw the sidebar, the slots were filled behind its back
+  doc().querySelectorAll("#slots .slot")[2].click();
+  await until(() => sel()?.dataset.i === "2", "the slot's photo gets the handles");
+  doc().querySelectorAll("#slots .slot")[0].click();
+  await until(() => sel()?.dataset.i === "0", "back to the first photo");
+
+  // while a template is active, dragging a photo onto another one highlights it, then swaps them on drop
+  const template = () => JSON.stringify(project().layouts?.["03"]);
+  [...doc().querySelectorAll("#templates button")].find(b => b.getAttribute("aria-label") === "Vorlage 1").click();
+  await until(() => project().layouts?.["03"]?.length === 3, "template stored"); await settled();
+  const chosen = template();
   const idsBefore = [...project().slots["03"]];
   const g1 = photos().find(g => g.dataset.i === "1"), [gx, gy] = centre(g0()), [tx, ty] = centre(g1);
   g0().setPointerCapture = () => {};
@@ -52,14 +63,17 @@ const png = (w, h, color) => new Promise(r => { const c = Object.assign(document
   if (!g1.classList.contains("target")) throw new Error("hovered photo should be highlighted");
   g0().dispatchEvent(ev("pointerup", { clientX: tx, clientY: ty }));
   await until(() => project().slots["03"][0] === idsBefore[1] && project().slots["03"][1] === idsBefore[0], "drag onto another photo swaps them");
-  if (project().layouts) throw new Error("swapping must not store a layout");
+  if (template() !== chosen) throw new Error("swapping must not change the template");
   await settled();
 
-  // dropping on empty space leaves the automatic arrangement untouched
-  const [x0, y0] = centre(g0());
-  drag(g0(), [x0 + 40, y0 + 20]);
+  // dropping on empty space leaves the template untouched
+  const [ex, ey] = centre(g0());
+  drag(g0(), [ex + 8, ey + 8]);
   await settled();
-  if (project().layouts) throw new Error("a drop on empty space must not store a layout");
+  if (template() !== chosen) throw new Error("a drop on empty space must not change the template");
+  const arrange = $("lay-arrange"); arrange.value = "auto"; arrange.dispatchEvent(new Event("change"));
+  await until(() => !project().layouts?.["03"], "back to the automatic arrangement"); await settled();
+  const [x0, y0] = centre(g0());
 
   // "Frei" switches the month to free placement: move, scale, rotate
   [...doc().querySelectorAll("#templates button")].find(b => b.getAttribute("aria-label") === "Frei").click();
@@ -105,11 +119,53 @@ const png = (w, h, color) => new Promise(r => { const c = Object.assign(document
   await until(() => project().layouts["03"][0].rot < -20, "rotated with the top handle");
   await settled();
 
+  // image content: wheel zooms, the centre handle pans, the two edge handles change the format independently
+  const id0 = project().slots["03"][0];
+  sel().dispatchEvent(new (win().WheelEvent)("wheel", { bubbles: true, cancelable: true, deltaY: -100 }));
+  await until(() => project().photos[id0].crop?.zoom > 1, "wheel zoomed the selected photo's image in");
+  const hp = sel().querySelector(".handle.pan"), [px, py] = centre(hp);
+  drag(hp, [px + 20, py + 15]);
+  await until(() => project().photos[id0].crop?.offset_x && project().photos[id0].crop?.offset_y, "pan handle moved the image inside its frame");
+  $("lay-crop-reset").click();
+  await until(() => project().photos[id0].crop?.zoom === 1 && !project().photos[id0].crop?.offset_x, "reset cleared zoom and pan");
+
+  const pw1 = project().layouts["03"][0].pw, ph1 = lay.photoHeight(pw1, project().layouts["03"][0].portrait, project().layouts["03"][0].ph);
+  const hw = sel().querySelectorAll(".handle.format")[0], [wx, wy] = centre(hw);
+  drag(hw, [wx + 60, wy]);
+  await until(() => project().layouts["03"][0].pw > pw1 + 20 && Math.abs(lay.photoHeight(project().layouts["03"][0].pw, false, project().layouts["03"][0].ph) - ph1) < 0.5, "width handle widens the photo, height stays");
+  await settled();
+  const hh = sel().querySelectorAll(".handle.format")[1], pw2 = project().layouts["03"][0].pw, [hhx, hhy] = centre(hh);
+  drag(hh, [hhx, hhy + 40]);
+  await until(() => project().layouts["03"][0].ph > ph1 + 20 && project().layouts["03"][0].pw === pw2, "height handle heightens the photo, width stays");
+  await settled();
+
+  // rotate/mirror buttons act on the image content, not the frame
+  $("lay-rotate-cw").click();
+  await until(() => project().photos[id0].crop?.rotate === 90, "image rotated 90° cw");
+  $("lay-rotate-ccw").click();
+  await until(() => !project().photos[id0].crop?.rotate, "image rotated back");
+  $("lay-flip-h").click();
+  await until(() => project().photos[id0].crop?.flip_h === true, "image flipped horizontally");
+  $("lay-flip-v").click();
+  await until(() => project().photos[id0].crop?.flip_v === true, "image flipped vertically");
+
+  // a photo disabled some other way (no UI button for it any more, but an imported project can carry one)
+  // leaves the big editor, and the sidebar slot re-enables it
+  const n0count = photos().length;
+  app().update(pr => { pr.photos[id0].crop = { ...pr.photos[id0].crop, disabled: true }; });
+  doc().dispatchEvent(new Event("photos-changed"));
+  await until(() => photos().length === n0count - 1, "disabled photo leaves the big editor");
+  const offSlot = await until(() => [...doc().querySelectorAll("#slots .slot")].find(s => s.classList.contains("off")), "sidebar shows the disabled slot without switching tabs");
+  offSlot.click();
+  await until(() => !project().photos[id0].crop?.disabled, "re-enabled from the sidebar slot");
+  await until(() => photos().length === n0count, "back in the big editor");
+
   // sliders and portrait
   const size = $("lay-size"); size.value = 70; size.dispatchEvent(new Event("change"));
   await until(() => project().layouts["03"][0].pw === 70, "size stored");
   const pt = $("lay-portrait"); pt.checked = true; pt.dispatchEvent(new Event("change"));
-  await until(() => project().layouts["03"][0].portrait === true, "portrait stored");
+  // this photo already has an explicit ph (the format handles above gave it one): "Hochformat" swaps pw/ph instead of setting the flag
+  await until(() => project().layouts["03"][0].pw !== 70, "portrait stored (as a pw/ph swap, since this item already has its own ph)");
   await settled();
   const im = g0().querySelector("image"); await until(() => Number(g0().querySelector("image").getAttribute("height")) > Number(g0().querySelector("image").getAttribute("width")), "portrait photo is taller than wide");
 

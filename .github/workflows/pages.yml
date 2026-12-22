@@ -21,7 +21,7 @@ jobs:
       - name: Keep only what the site needs
         run: |
           mkdir _site
-          cp -r index.html src vendor fonts defaults default_scenes.json render_core.py _site/
+          cp -r index.html src assets vendor fonts defaults default_scenes.json render_core.py _site/
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

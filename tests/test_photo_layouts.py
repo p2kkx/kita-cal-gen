@@ -14,6 +14,24 @@ import render_core  # noqa: E402
 AREA_W, AREA_H = 297.0, 210.0  # mm: the artwork half of a page
 
 
+class FrameColour(unittest.TestCase):
+    def test_editor_knows_the_same_main_season_per_month(self):
+        with open(os.path.join(ROOT, "src", "photos", "layout.js"), encoding="utf-8") as f:
+            js = json.loads(re.search(r"MONTH_SEASON = (\[.*?\]);", f.read()).group(1))
+        self.assertEqual(js, [render_core.season_spans(2027, m)[1] for m in range(1, 13)])
+
+    def test_cover_and_month_colours(self):
+        old = render_core.SCENES
+        try:
+            render_core.SCENES = {**old, "scope": "month", "cover_frame_color": "#112233", "bg_months": {"10": {"frame_color": "#445566"}}}
+            self.assertEqual(render_core.frame_color_for(), render_core.hexc("#112233"))
+            self.assertEqual(render_core.frame_color_for(10, "autumn"), render_core.hexc("#445566"))
+            render_core.SCENES = {**old, "scope": "year", "bg_year": {"frame_color": "#778899"}}
+            self.assertEqual(render_core.frame_color_for(), render_core.hexc("#778899"))
+        finally:
+            render_core.SCENES = old
+
+
 class Layout(unittest.TestCase):
     def test_every_count_fits_the_band_without_overlap(self):
         for framed in (True, False):

@@ -32,6 +32,7 @@ COVER_ASPECT = COVER_W / COVER_H
 JPEG_QUALITY = 88  # quality of the photos embedded in the PDF
 PHOTO_LAYOUTS = {}  # hand-placed photos per month (set by render_pdf)
 PHOTO_FRAME = True  # white frame around the month photos (set by render_pdf)
+PHOTO_FRAME_COLOR = white  # (set by render_pdf)
 PREVIEW = False  # fast, low resolution rendering for the editor preview (set by render_pdf)
 DEFAULT_PRINT = {"bleed_mm": 3, "binding_mm": 20, "jpeg_quality": 88, "min_dpi": 150}  # min_dpi is only used by the editor
 
@@ -240,20 +241,175 @@ def snowflake(c, x, y, r):
         c.line(x - math.cos(a) * r, y - math.sin(a) * r, x + math.cos(a) * r, y + math.sin(a) * r)
 
 
+# ---------------------------------------------------------------- background patterns (ported from fam-cal-gen)
+# Each draws into (0, 0, w, h); u = one millimetre times the chosen size. Colour and opacity are already set.
+def _grid(w, h, dx, dy, stagger=0.0):
+    """(row, column, x, y) of a grid that overhangs the area by one cell on each side."""
+    for r in range(-1, int(h / dy) + 2):
+        for i in range(-1, int(w / dx) + 2):
+            yield r, i, i * dx + (r % 2) * stagger, r * dy
+
+
+def _polygon(c, pts, stroke=0, fill=1):
+    p = c.beginPath()
+    p.moveTo(*pts[0])
+    for pt in pts[1:]:
+        p.lineTo(*pt)
+    p.close()
+    c.drawPath(p, stroke=stroke, fill=fill)
+
+
+def _twigs(c, w, h, u, rnd):
+    c.setLineWidth(0.7 * u)
+    c.setLineCap(1)
+    for _, _, x, y in _grid(w, h, 36 * u, 40 * u, 18 * u):
+        c.saveState()
+        c.translate(x + rnd.uniform(-5, 5) * u, y + rnd.uniform(-5, 5) * u)
+        c.rotate(rnd.uniform(-60, 60))
+        c.line(0, -11 * u, 0, 9 * u)
+        for k, ly in enumerate((-7, -3, 1, 5, 9)):
+            c.saveState()
+            c.translate(0, ly * u)
+            c.rotate(90 if ly == 9 else (38 if k % 2 else 142))
+            c.ellipse(1 * u, -1.6 * u, 8 * u, 1.6 * u, stroke=0, fill=1)
+            c.restoreState()
+        c.restoreState()
+
+
+def _dots(c, w, h, u, rnd):
+    for _, _, x, y in _grid(w, h, 14 * u, 12 * u, 7 * u):
+        c.circle(x, y, 2.4 * u, stroke=0, fill=1)
+
+
+def _stripes(c, w, h, u, rnd):
+    step = 18 * u
+    x = -h
+    while x < w:
+        _polygon(c, [(x, 0), (x + 7 * u, 0), (x + 7 * u + h, h), (x + h, h)])
+        x += step
+
+
+def _zigzag(c, w, h, u, rnd):
+    c.setLineWidth(3.5 * u)
+    step, y = 10 * u, 0
+    while y < h + 16 * u:
+        p = c.beginPath()
+        p.moveTo(-step, y)
+        for i in range(int(w / step) + 3):
+            p.lineTo(i * step, y + (8 * u if i % 2 == 0 else 0))
+        c.drawPath(p, stroke=1, fill=0)
+        y += 18 * u
+
+
+def _triangles(c, w, h, u, rnd):
+    a, th = 22 * u, 19 * u
+    for r, i, x, y in _grid(w, h, a, th, a / 2):
+        if rnd.random() < 0.55:
+            _polygon(c, [(x, y), (x + a, y), (x + a / 2, y + th)])
+        if rnd.random() < 0.2:
+            _polygon(c, [(x + a / 2, y + th), (x + a * 1.5, y + th), (x + a, y)])
+
+
+def _honeycomb(c, w, h, u, rnd):
+    r = 11 * u
+    c.setLineWidth(1 * u)
+    for _, _, x, y in _grid(w, h, r * math.sqrt(3), r * 1.5, r * math.sqrt(3) / 2):
+        _polygon(c, [(x + r * math.cos(math.radians(60 * k + 30)), y + r * math.sin(math.radians(60 * k + 30))) for k in range(6)], stroke=1, fill=0)
+
+
+def _waves(c, w, h, u, rnd):
+    c.setLineWidth(1.6 * u)
+    y = 0
+    while y < h + 12 * u:
+        p = c.beginPath()
+        p.moveTo(-2 * u, y)
+        x = -2 * u
+        while x < w + 2 * u:
+            x += 2 * u
+            p.lineTo(x, y + 4 * u * math.sin(x / (32 * u) * 2 * math.pi))
+        c.drawPath(p, stroke=1, fill=0)
+        y += 12 * u
+
+
+def _fans(c, w, h, u, rnd):
+    r = 13 * u
+    c.setLineWidth(1 * u)
+    for _, _, x, y in _grid(w, h, 2 * r, r, r):
+        for k in (1.0, 0.68, 0.36):
+            c.arc(x - r * k, y - r * k, x + r * k, y + r * k, 0, 180)
+
+
+def _diamonds(c, w, h, u, rnd):
+    dw, dh = 9 * u, 13 * u
+    for _, _, x, y in _grid(w, h, 24 * u, 17 * u, 12 * u):
+        _polygon(c, [(x - dw / 2, y), (x, y + dh / 2), (x + dw / 2, y), (x, y - dh / 2)])
+
+
+def _terrazzo(c, w, h, u, rnd):
+    for _, _, x, y in _grid(w, h, 15 * u, 15 * u):
+        cx, cy, start = x + rnd.uniform(-6, 6) * u, y + rnd.uniform(-6, 6) * u, rnd.uniform(0, math.tau)
+        n = rnd.choice((3, 4, 5))
+        pts = []
+        for k in range(n):
+            a, d = start + k * math.tau / n, rnd.uniform(1.5, 4.8) * u
+            pts.append((cx + d * math.cos(a), cy + d * math.sin(a)))
+        _polygon(c, pts)
+
+
+PATTERNS = {"none": None, "twigs": _twigs, "dots": _dots, "stripes": _stripes, "zigzag": _zigzag, "triangles": _triangles,
+            "honeycomb": _honeycomb, "waves": _waves, "fans": _fans, "diamonds": _diamonds, "terrazzo": _terrazzo}
+
+
+def bg_instance(month, season):
+    """The object holding the background image/pattern/frame colour override for this month, at whatever
+    granularity (season/month/year) SCENES["scope"] chooses. Scene colours (sky/ground/...) stay per-season
+    regardless and are not read from here."""
+    scope = SCENES.get("scope", "season")
+    if scope == "year":
+        return SCENES.get("bg_year") or {}, os.path.join(BG_ROOT, "year.jpg")
+    if scope == "month":
+        mk = f"{month:02d}"
+        return (SCENES.get("bg_months") or {}).get(mk) or {}, os.path.join(BG_ROOT, f"month_{mk}.jpg")
+    return SCENES["seasons"][season], os.path.join(BG_ROOT, f"{season}.jpg")
+
+
+def frame_color_for(month=None, season=None):
+    """Photo frame colour of a month page; without arguments that of the cover. Mirrored by frameColor() in src/photos/layout.js."""
+    if month is None:
+        own = SCENES.get("cover_frame_color") or (SCENES.get("scope") == "year" and (SCENES.get("bg_year") or {}).get("frame_color"))
+    else:
+        own = bg_instance(month, season)[0].get("frame_color")
+    return hexc(own) if own else PHOTO_FRAME_COLOR
+
+
 def draw_art(c, month, x, y, w, h, season, gh=0.35):
     """Improvised scene per month, clipped into the rectangle (x, y, w, h).
 
     gh: ground height as a fraction of h. Trees are always rooted in the ground."""
     k = gh / 0.35  # scale for trees and ground decoration
     sc = SCENES["seasons"][season]
+    inst, bg = bg_instance(month, season)
+    # no explicit mode (older saved projects): infer it the old way, from which field is actually set
+    mode = SCENES.get("mode") or ("image" if inst.get("image") else "pattern" if inst.get("pattern", "none") != "none" else "scene")
     rnd = random.Random(month * 7919 if sc.get("seed") is None else sc["seed"])
     c.saveState()
     p = c.beginPath()
     p.rect(x, y, w, h)
     c.clipPath(p, stroke=0, fill=0)
-    bg = os.path.join(BG_ROOT, f"{season}.jpg")
-    if sc.get("image") and os.path.exists(bg):  # an uploaded background replaces the drawn scene
-        draw_pil(c, load_crop(bg, w / h, 1800, sc.get("crop") or {}), x, y, w, h)  # crop: rotate/zoom/offset like photos
+    if mode == "image" and inst.get("image") and os.path.exists(bg):  # an uploaded background replaces the drawn scene
+        draw_pil(c, load_crop(bg, w / h, 1800, inst.get("crop") or {}), x, y, w, h)  # crop: rotate/zoom/offset like photos
+        c.restoreState()
+        return
+    if mode == "pattern" and inst.get("pattern") and inst["pattern"] != "none":  # a repeating pattern replaces the drawn scene
+        c.setFillColor(hexc(inst.get("pattern_base", "#F1E2C6")))
+        c.rect(x, y, w, h, stroke=0, fill=1)
+        if PATTERNS.get(inst["pattern"]):
+            c.translate(x, y)
+            c.setFillColor(hexc(inst.get("pattern_color", "#D2A35C")))
+            c.setStrokeColor(hexc(inst.get("pattern_color", "#D2A35C")))
+            c.setFillAlpha(inst.get("pattern_opacity", 0.5))
+            c.setStrokeAlpha(inst.get("pattern_opacity", 0.5))
+            PATTERNS[inst["pattern"]](c, w, h, MM * inst.get("pattern_scale", 1.0), random.Random(7))
         c.restoreState()
         return
     sky, ground = sc["sky"], sc["ground"]
@@ -335,6 +491,10 @@ def load_crop(path, aspect, max_px=1800, adjust=None):
         pil = pil.rotate(-a["rotate"], expand=True)  # img.json: clockwise
     box = crop_box(*pil.size, aspect, a.get("zoom", 1), a.get("offset_x", 0), a.get("offset_y", 0))
     pil = pil.crop(tuple(round(v) for v in box))
+    if a.get("flip_h"):
+        pil = ImageOps.mirror(pil)
+    if a.get("flip_v"):
+        pil = ImageOps.flip(pil)
     pil.thumbnail((max_px, max_px), Image.LANCZOS)  # keep the PDF small
     return pil
 
@@ -472,13 +632,14 @@ def draw_order(custom, n=0):
     return sorted(range(len(custom)), key=lambda i: (z(i), i))
 
 
-def draw_photos(c, paths, x, y, w, h, framed=True, custom=None):
+def draw_photos(c, paths, x, y, w, h, framed=True, custom=None, frame_color=None):
     """The photos of a month in the rectangle (x, y, w, h), arranged by photo_layout.
 
     Framed: slightly tilted prints with a white border and a soft shadow. The tilt of the photo itself is applied with a
     high quality resampling (not by rotating the page), because PDF viewers draw rotated bitmaps with jagged lines. The
     rotated photo is embedded upright with white corners; the frame is big enough to hide them.
     Unframed: straight photos with rounded corners and a soft shadow."""
+    frame_color = frame_color or PHOTO_FRAME_COLOR
     boxes = photo_layout(len(paths), framed, w / MM, h / MM, custom)
     order = draw_order(custom, len(paths)) if len(boxes) == len(paths) and _custom_boxes(len(paths), framed, custom) else range(len(paths))
     for path, b in ((paths[i], boxes[i]) for i in order):
@@ -506,12 +667,13 @@ def draw_photos(c, paths, x, y, w, h, framed=True, custom=None):
         c.setFillAlpha(0.18)
         c.roundRect(-fw / 2 + 1.5 * MM, -fh / 2 - 1.5 * MM, fw, fh, 1 * MM, stroke=0, fill=1)
         c.restoreState()
-        c.setFillColor(white)
+        c.setFillColor(frame_color)
         c.roundRect(-fw / 2, -fh / 2, fw, fh, 1 * MM, stroke=0, fill=1)
         c.restoreState()
         # tilted photo, drawn upright
         pil = load_crop(path, pw / ph)
-        tilted = pil.rotate(rot, resample=Image.BICUBIC, expand=True, fillcolor=(255, 255, 255))
+        frame_rgb = tuple(round(v * 255) for v in (frame_color.red, frame_color.green, frame_color.blue))
+        tilted = pil.rotate(rot, resample=Image.BICUBIC, expand=True, fillcolor=frame_rgb)  # corners exposed by the tilt blend into the mat, not a hard white
         k = pw / pil.width                                     # points per pixel
         a = math.radians(rot)
         cx, cy = -dy * math.sin(a), dy * math.cos(a)           # photo centre on the page
@@ -525,7 +687,7 @@ def draw_photos(c, paths, x, y, w, h, framed=True, custom=None):
         c.restoreState()
         # a thin vector line in the frame colour along the photo edge smooths it further
         c.rotate(rot)
-        c.setStrokeColor(white)
+        c.setStrokeColor(frame_color)
         c.setLineWidth(0.6 * MM)
         c.rect(-pw / 2, -fh / 2 + bot, pw, ph, stroke=1, fill=0)
         c.restoreState()
@@ -583,23 +745,14 @@ def draw_badge(c, bx, by, bw, bh, season, month, f_bold):
     c.drawCentredString(bx + bw / 2, by + 3 * MM, label)
 
 
-def cover_choice(art_dir):
-    """(path, adjust) of the cover: the image chosen in img.json, else the first file in <art_dir>/cover."""
-    cover = img_settings().get("cover")
-    if cover and os.path.exists(os.path.join(art_dir, cover["image"])):
-        return os.path.join(art_dir, cover["image"]), cover
-    files = images_in(art_dir, "cover", 1)
-    return (files[0], None) if files else None
-
-
 def draw_cover(c, year, name, art_dir, f_reg, f_bold, title_key):
     art_h = PAGE_H / 2
     c.setFillColor(hexc(SCENES["cover_bg"]))
     c.rect(-BLEED, -BLEED, PAGE_W + 2 * BLEED, PAGE_H + 2 * BLEED, stroke=0, fill=1)
-    cover = cover_choice(art_dir)
-    if cover:
-        draw_artwork(c, cover[0], -BLEED, PAGE_H - art_h, COVER_W, COVER_H, max_px=3500, adjust=cover[1])
-    elif SCENES["cover_uses_scenes"]:  # no cover image: four seasons side by side
+    photos = images_in(art_dir, "cover", 12)
+    if photos:  # same arrangement as a month page, within the safe (non-bleed) part of the art area
+        draw_photos(c, photos, 0, PAGE_H - art_h, PAGE_W, art_h, PHOTO_FRAME, PHOTO_LAYOUTS.get("cover"), frame_color_for())
+    elif SCENES["cover_uses_scenes"]:  # no cover photo: four seasons side by side
         order = [("spring", 4), ("summer", 7), ("autumn", 10), ("winter", 1)]
         sw = PAGE_W / 4
         for i, (sn, m) in enumerate(order):
@@ -628,10 +781,11 @@ def draw_cover(c, year, name, art_dir, f_reg, f_bold, title_key):
     c.drawCentredString(PAGE_W / 2, PAGE_H - art_h - 95 * MM, str(year))
 
     # four season badges
-    bw, bh = 52 * MM, 42 * MM
-    gap = (PAGE_W - 4 * bw) / 5
-    for i, (sn, m) in enumerate([("spring", 4), ("summer", 7), ("autumn", 10), ("winter", 1)]):
-        draw_badge(c, gap + i * (bw + gap), 20 * MM, bw, bh, sn, m, f_bold)
+    if SCENES.get("cover_badges", True):
+        bw, bh = 52 * MM, 42 * MM
+        gap = (PAGE_W - 4 * bw) / 5
+        for i, (sn, m) in enumerate([("spring", 4), ("summer", 7), ("autumn", 10), ("winter", 1)]):
+            draw_badge(c, gap + i * (bw + gap), 20 * MM, bw, bh, sn, m, f_bold)
 
 
 def draw_page(c, year, month, ev, art_dir, f_reg, f_bold, title_key):
@@ -645,7 +799,7 @@ def draw_page(c, year, month, ev, art_dir, f_reg, f_bold, title_key):
     photos = images_in(art_dir, month_dir(month), 12)
     if photos:  # generated scene as backdrop, low ground so the trees stay rooted next to the photos
         draw_art(c, month, -BLEED, PAGE_H - art_h, PAGE_W + 2 * BLEED, art_h + BLEED, season, gh=0.14)
-        draw_photos(c, photos, 0, PAGE_H - art_h, PAGE_W, art_h - (BINDING - 20 * MM), PHOTO_FRAME, PHOTO_LAYOUTS.get(f"{month:02d}"))  # 20 mm = the layout's own clearance
+        draw_photos(c, photos, 0, PAGE_H - art_h, PAGE_W, art_h - (BINDING - 20 * MM), PHOTO_FRAME, PHOTO_LAYOUTS.get(f"{month:02d}"), frame_color_for(month, season))  # 20 mm = the layout's own clearance
     else:  # no photos yet: generated illustration
         draw_art(c, month, -BLEED, PAGE_H - art_h, PAGE_W + 2 * BLEED, art_h + BLEED, season)
     c.setFillColor(hexc(s_col))
@@ -785,7 +939,7 @@ def render_pdf(project, pages, img_root, preview=False):
     """PDF bytes of the given pages: "cover" and/or "01".."12". Photos are read from img_root (see README).
 
     preview=True renders with small images and lower JPEG quality (several times faster, for the editor)."""
-    global IMG, BG_ROOT, PREVIEW, PHOTO_FRAME, PHOTO_LAYOUTS
+    global IMG, BG_ROOT, PREVIEW, PHOTO_FRAME, PHOTO_FRAME_COLOR, PHOTO_LAYOUTS
     IMG = project.get("img") or {"images": {}}
     BG_ROOT = os.path.join(img_root, "_bg")
     set_scenes(project.get("scenes") or DEFAULT_SCENES)  # never keep the scenes of an earlier render
@@ -793,6 +947,7 @@ def render_pdf(project, pages, img_root, preview=False):
     set_print(project.get("print"))
     PREVIEW = preview
     PHOTO_FRAME = project.get("photo_frame", True)
+    PHOTO_FRAME_COLOR = hexc(project["photo_frame_color"]) if project.get("photo_frame_color") else white
     PHOTO_LAYOUTS = project.get("layouts") or {}
     if preview:
         global JPEG_QUALITY
