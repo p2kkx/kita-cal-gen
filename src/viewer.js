@@ -9,7 +9,8 @@ export const geom = { bleed: 3 };  // mm of bleed in the shown PDF (page = 297 +
 let last = null, token = 0;
 
 function fit(aspect) {
-  const st = $("stage"), w = Math.max(100, st.clientWidth - 2 * PAD), h = Math.max(100, st.clientHeight - 2 * PAD);
+  const side = matchMedia("(min-width: 900px)").matches ? 84 : PAD;  // wide screens: room for the photo buttons beside the page
+  const st = $("stage"), w = Math.max(100, st.clientWidth - 2 * side), h = Math.max(100, st.clientHeight - 2 * PAD);
   return aspect > w / h ? { w, h: w / aspect } : { w: h * aspect, h };
 }
 

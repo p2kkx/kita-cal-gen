@@ -259,6 +259,8 @@ export async function renderOverlay() {
     const pt = ev => { const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: AREA.h - q.y }; };
     const from = pt(e), orig = { ...cur[i] };
     const dist0 = Math.hypot(from.x - orig.cx, from.y - orig.cy) || 1;
+    // how far the pointer went along the photo's own width (0) or height (90), which are tilted with the photo
+    const along = (q, deg) => { const a = (orig.rot + deg) * Math.PI / 180; return (q.x - from.x) * Math.cos(a) + (q.y - from.y) * Math.sin(a); };
     let moved = false, hoverTarget = null, lastQ = from;
     const setHover = j => { if (j === hoverTarget) return; if (hoverTarget != null) groups[hoverTarget].classList.remove("target"); hoverTarget = j; if (j != null) groups[j].classList.add("target"); };
     dragging = true;
@@ -268,8 +270,8 @@ export async function renderOverlay() {
       lastQ = q;
       if (mode === "move") { c.cx = orig.cx + q.x - from.x; c.cy = orig.cy + q.y - from.y; }
       else if (mode === "scale") resize(c, orig, orig.pw * Math.hypot(q.x - orig.cx, q.y - orig.cy) / dist0);
-      else if (mode === "width") resizeWidth(c, orig, Math.abs(q.x - orig.cx) * 2);
-      else if (mode === "height") resizeHeight(c, orig, Math.abs(q.y - orig.cy) * 2);
+      else if (mode === "width") resizeWidth(c, orig, orig.pw + 2 * along(q, 0));
+      else if (mode === "height") resizeHeight(c, orig, photoHeight(orig.pw, orig.portrait, orig.ph) - 2 * along(q, 90));
       else c.rot = Math.max(-45, Math.min(45, Math.round(Math.atan2(-(q.x - orig.cx), q.y - orig.cy) * 180 / Math.PI * 2) / 2));
       clampInside(i, orig); moved = true; draw(i); label(); positionSideTools();
       if (mode === "move" && !ctx.free) {  // show which photo would be replaced: by the pointer, not the dragged photo's own centre
@@ -351,7 +353,9 @@ function updateDpiWarning() {
 /** A fixed spot to the left of the page (not tracking the selected photo, so it never jumps while dragging). */
 function positionSideTools() {
   const el = $("lay-image-tools");
-  if (!ctx || !matchMedia("(min-width: 900px)").matches) { el.style.right = el.style.top = ""; return; }
+  const wide = matchMedia("(min-width: 900px)").matches;
+  el.style.display = wide && !ctx ? "none" : "";  // nothing to edit (finished page): no floating buttons
+  if (!ctx || !wide) { el.style.right = el.style.top = ""; return; }
   const sheet = $("sheet").getBoundingClientRect();
   el.style.right = Math.max(4, innerWidth - sheet.left + 12) + "px";  // right-anchored: no need to know the column's own width
   el.style.top = Math.max(4, sheet.top + 20) + "px";

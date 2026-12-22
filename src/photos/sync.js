@@ -28,7 +28,8 @@ export function placements(project, pages) {
     const ids = project.slots[page] || [];
     ids.forEach((id, i) => {
       if (!id || !project.photos[id] || project.photos[id].crop?.disabled) return;  // disabled: left out, the drawn seasons show through on the cover
-      out.push(page === "cover" ? { page, id, path: `cover/${i + 1}_${id}.jpg` } : { page, id, path: `${MONTH_DIRS[Number(page) - 1]}/${i + 1}_${id}.jpg` });
+      const nn = String(i + 1).padStart(2, "0");  // the renderer sorts by name
+      out.push(page === "cover" ? { page, id, path: `cover/${nn}_${id}.jpg` } : { page, id, path: `${MONTH_DIRS[Number(page) - 1]}/${nn}_${id}.jpg` });
     });
   }
   return out;

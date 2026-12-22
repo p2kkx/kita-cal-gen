@@ -11,7 +11,7 @@ export function showInfo(project) {
     <h3>Datenschutz</h3>
     <p>Die gesamte Verarbeitung findet <b>in deinem Browser</b> statt: Fotos zuschneiden, Kalender zeichnen und das PDF erzeugen. Deine Daten und Bilder
     <b>verlassen dein Gerät nie</b>; es gibt keinen Server, der sie empfangen könnte. Gespeichert wird nur in diesem Browser (und in der Sicherungsdatei, die du selbst herunterlädst).</p>
-    <p class="hint">Zwei Verbindungen gibt es trotzdem: Beim Start lädt die Seite das Python-Laufzeitsystem von cdn.jsdelivr.net. Beim Laden der Feiertage gehen
+    <p class="hint">Zwei Verbindungen gibt es trotzdem: Beim Start lädt die Seite das Python-Laufzeitsystem von cdn.jsdelivr.net. Das ist die Software, die den Kalender zeichnet und das PDF erstellt; sie läuft danach direkt in deinem Browser. Beim Laden der Feiertage gehen
     Jahr und Bundesland an openholidaysapi.org. Fotos, Namen und Schließtage werden nie übertragen.</p>
     <h3>Druckdaten</h3>
     <p>Das PDF ist für den Druck optimiert (A3-Wandkalender mit Wire-O-Bindung):</p>

@@ -35,17 +35,17 @@ test("a disabled cover photo is neither written nor listed", () => {
 
 test("buildImg forwards flip_h/flip_v, but only when set", () => {
   const p = { slots: { "03": ["a", "b"] }, photos: { a: { crop: { flip_h: true } }, b: {} } };
-  assert.equal(buildImg(p).images["03_maerz/1_a.jpg"].flip_h, true);
-  assert.equal("flip_v" in buildImg(p).images["03_maerz/1_a.jpg"], false);
-  assert.equal("flip_h" in buildImg(p).images["03_maerz/2_b.jpg"], false);
+  assert.equal(buildImg(p).images["03_maerz/01_a.jpg"].flip_h, true);
+  assert.equal("flip_v" in buildImg(p).images["03_maerz/01_a.jpg"], false);
+  assert.equal("flip_h" in buildImg(p).images["03_maerz/02_b.jpg"], false);
 });
 
 test("buildImg treats the cover like a month: several photos, numbered paths, disabled ones left out", () => {
   const p = { slots: { cover: ["a", "b", "c"] }, photos: { a: {}, b: { crop: { disabled: true } }, c: {} } };
   const img = buildImg(p).images;
-  assert.ok(img["cover/1_a.jpg"]);
-  assert.equal(img["cover/2_b.jpg"], undefined);  // disabled: left out, like a disabled month photo
-  assert.ok(img["cover/3_c.jpg"]);
+  assert.ok(img["cover/01_a.jpg"]);
+  assert.equal(img["cover/02_b.jpg"], undefined);  // disabled: left out, like a disabled month photo
+  assert.ok(img["cover/03_c.jpg"]);
 });
 
 test("shownIds and photoAspect no longer special-case the cover page", async () => {
@@ -113,10 +113,10 @@ test("validateProject accepts colours and rejects bad ones", () => {
   for (const bad of [{ ...ok, weekdays: ok.weekdays.slice(1) }, { ...ok, bubbles: { ...ok.bubbles, kita: "red" } }, { ...ok, bubbles: { ...ok.bubbles, evil: "#000000" } }, "x"]) { const q = base(); q.colors = bad; assert.throws(() => validateProject(q), /Sicherungsdatei/); }
 });
 
-test("up to 12 slots per month are mapped to files 1_..12_", () => {
+test("up to 12 slots per month are mapped to files 01_..12_", () => {
   const ids = ["a", "b", "c", "d", "e", "f", "g", "h", "i", "j", "k", "l"];
   const p = { slots: { "03": ids }, photos: Object.fromEntries(ids.map(i => [i, {}])) };
-  assert.deepEqual(placements(p, ["03"]).map(x => x.path), ids.map((id, i) => `03_maerz/${i + 1}_${id}.jpg`));
+  assert.deepEqual(placements(p, ["03"]).map(x => x.path), ids.map((id, i) => `03_maerz/${String(i + 1).padStart(2, "0")}_${id}.jpg`));
 });
 
 test("validateProject: 12 slots and photo_frame are fine, 13 slots or a non-boolean frame are not", () => {
