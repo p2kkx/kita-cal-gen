@@ -49,12 +49,12 @@ const ready = async () => { await sleep(500); await until(() => doc().getElement
   frame.contentWindow.location.reload(); await ready();
   if (project().name !== "Backup Kita" || Object.keys(project().photos).length || Object.keys(project().slots).some(k => project().slots[k].some(Boolean))) throw new Error("style only: name kept, photos gone");
   if (project().year !== new Date().getFullYear() + 1) throw new Error("style only: year " + project().year);
-  const first = doc().querySelector("#nav button");
-  first.click();
-  if (first.textContent !== "Projekt") throw new Error("Projekt must be the first tab");
-  const laden = [...doc().querySelectorAll("#nav button")][1];
+  const laden = doc().querySelector("#nav button");
   laden.click();
-  if (laden.textContent !== "Laden" || !doc().getElementById("import-btn") || !doc().getElementById("import-style-btn")) throw new Error("Laden must be the second tab with both buttons");
+  if (laden.textContent !== "Laden" || !doc().getElementById("import-btn") || !doc().getElementById("import-style-btn")) throw new Error("Laden must be the first tab with both buttons");
+  const first = [...doc().querySelectorAll("#nav button")][1];
+  first.click();
+  if (first.textContent !== "Projekt") throw new Error("Projekt must be the second tab");
   // a broken file is rejected and changes nothing
   let rejected = false;
   try { await win().calGen.backup.importZip(new File(["not a zip"], "x.zip")); } catch { rejected = true; }

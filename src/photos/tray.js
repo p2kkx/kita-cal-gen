@@ -4,7 +4,7 @@ import { mountCrop } from "./crop.js";
 import { workingCopy } from "./work.js";
 import { state, update, PAGES } from "../app.js";
 import { MAX_PHOTOS } from "./sync.js";
-import { AREA, autoLayout, shownIds } from "./layout.js";
+import { AREA, autoLayout, shownIds, growLayout } from "./layout.js";
 import { templatesFor, templateItems, templateOf, cells } from "./templates.js";
 
 const MAX_PX = 3500;  // long edge of the stored working copy
@@ -115,7 +115,7 @@ export const photosSection = {
     redrawCount++;
     const redraw = () => { this.render(box, { project }); };
     active = { box, page, redraw };
-    const place = (id, i) => update(p => { const s = slotsOf(p, page); s[i] = id; });
+    const place = (id, i) => update(p => { const s = slotsOf(p, page); s[i] = id; growLayout(p, page); });
 
     box.querySelector("#photo-frame")?.addEventListener("change", e => {
       update(p => {
@@ -142,7 +142,7 @@ export const photosSection = {
         e.preventDefault();
         const d = JSON.parse(e.dataTransfer.getData("text/plain") || "null");
         if (!d) return;
-        update(p => { const s = slotsOf(p, page); if (d.from === "tray") s[i] = d.id; else [s[d.from], s[i]] = [s[i], s[d.from]]; });
+        update(p => { const s = slotsOf(p, page); if (d.from === "tray") s[i] = d.id; else [s[d.from], s[i]] = [s[i], s[d.from]]; growLayout(p, page); });
         cropId = d.id;  // show the editor right away
         redraw();
       };

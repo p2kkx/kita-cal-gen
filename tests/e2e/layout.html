@@ -21,7 +21,9 @@ const png = (w, h, color) => new Promise(r => { const c = Object.assign(document
   [...doc().querySelectorAll("#nav button")].find(b => b.textContent === "Fotos").click();
   await app().photos.addPhotos(await Promise.all([png(1200, 800, "#cc3333"), png(800, 1200, "#33cc33"), png(1600, 800, "#3333cc")]), "03");
   await until(() => doc().querySelectorAll("#tray .photo").length === 3, "tray");
-  for (let i = 0; i < 3; i++) { const id = doc().querySelector("#tray .photo").dataset.id; app().update(p => { p.slots["03"][i] = id; }); await until(() => project().slots["03"][i] === id, "slot " + i); }
+  // app().update() bypasses tray.js's own redraw, so the tray DOM stays stale across this loop: read the ids straight from the project, not from "#tray .photo" each time
+  const ids3 = Object.keys(project().photos);
+  for (let i = 0; i < 3; i++) { const id = ids3[i]; app().update(p => { p.slots["03"][i] = id; }); await until(() => project().slots["03"][i] === id, "slot " + i); }
   await settled();
   await until(() => photos().length === 3 && $("view").dataset.mode === "bare", "3 photos drawn over the bare page: " + JSON.stringify({ m: $("view").dataset.mode, n: photos().length, s: project().slots["03"] }));
   if ($("lay-tools").hidden) throw new Error("tools should show");
@@ -125,13 +127,26 @@ const png = (w, h, color) => new Promise(r => { const c = Object.assign(document
   if (photos().pop().dataset.i !== "0") throw new Error("front photo should be drawn last in the SVG");
   $("lay-back").click(); await until(() => zs()[0] === 1, "one layer back");
 
+  // adding one more photo keeps the hand-placed layout instead of losing it to "Automatisch"
+  const before3 = project().layouts["03"].map(b => ({ ...b }));
+  await app().photos.addPhotos([await png(1200, 800, "#cccc33")], "03");
+  await until(() => doc().querySelectorAll("#tray .photo").length === 1, "4th photo in the tray");
+  const id4 = doc().querySelector("#tray .photo").dataset.id;
+  doc().querySelector("#tray .photo").click();         // select for click-to-place
+  doc().querySelectorAll("#slots .slot")[3].click();   // ...into the 4th slot, through the real UI path
+  await until(() => project().slots["03"][3] === id4, "4th photo placed");
+  await until(() => project().layouts?.["03"]?.length === 4, "layout grew to 4 instead of falling back to automatic");
+  before3.forEach((b, i) => { if (JSON.stringify(project().layouts["03"][i]) !== JSON.stringify(b)) throw new Error(`photo ${i} moved after adding a 4th`); });
+  await settled();
+  await until(() => photos().length === 4, "4th photo now drawn");
+
   // the finished page (with photos in the PDF) is one click away
   const n0 = $("view").dataset.n;
   const fin = $("lay-final"); fin.checked = true; fin.dispatchEvent(new Event("change"));
   await until(() => $("view").dataset.n !== n0 && $("view").dataset.mode === "full", "finished page shown");
   if (photos().length) throw new Error("editor must be hidden on the finished page");
   fin.checked = false; fin.dispatchEvent(new Event("change"));
-  await until(() => $("view").dataset.mode === "bare" && photos().length === 3, "editor back");
+  await until(() => $("view").dataset.mode === "bare" && photos().length === 4, "editor back");
 
   // no big blocking spinner while the editor is open
   if (!$("loading").hidden && !$("loading").classList.contains("soft")) throw new Error("blocking spinner over the editor");
@@ -141,7 +156,8 @@ const png = (w, h, color) => new Promise(r => { const c = Object.assign(document
   [...doc().querySelectorAll("#nav button")].find(b => b.textContent === "Fotos").click();
   await app().photos.addPhotos(await Promise.all([png(1200, 800, "#aa3333"), png(800, 1200, "#33aa33")]), "05");
   await until(() => doc().querySelectorAll("#tray .photo").length === 2, "tray May");
-  for (let i = 0; i < 2; i++) { const id = doc().querySelector("#tray .photo").dataset.id; app().update(p => { p.slots["05"][i] = id; }); await until(() => project().slots["05"][i] === id, "slot may " + i); }
+  const idsMay = Object.keys(project().photos).filter(id => project().photos[id].month === "05");
+  for (let i = 0; i < 2; i++) { const id = idsMay[i]; app().update(p => { p.slots["05"][i] = id; }); await until(() => project().slots["05"][i] === id, "slot may " + i); }
   await settled();
   await until(() => $("lay-arrange").querySelector("option[value='03']") && photos().length === 2, "March offered as source");
   const cp = $("lay-arrange"); cp.value = "03"; cp.dispatchEvent(new Event("change"));

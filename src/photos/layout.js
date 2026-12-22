@@ -68,3 +68,11 @@ export function photoAspect(p, page, id) {
   const item = layoutItem(p, page, id);
   return item ? item.pw / photoHeight(item.pw, item.portrait, item.ph) : 3 / 2;
 }
+
+/** After placing a photo, extend a stored custom layout by one item instead of losing it to "Automatisch",
+ * when exactly one more photo is now shown than the layout covers. The rest keep their spot; the new photo
+ * lands wherever the automatic arrangement puts the last one (free to drag from there, like any added item). */
+export function growLayout(p, page) {
+  const lay = p.layouts?.[page], n = shownIds(p, page).length;
+  if (lay && lay.length === n - 1) p.layouts[page] = [...lay, autoLayout(n, p.photo_frame !== false)[n - 1]];
+}
