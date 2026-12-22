@@ -7,6 +7,7 @@ completely in the browser. No server, no accounts. Photos and data never leave t
 
 - Edit project name and year, holidays per German state (fetched from openholidaysapi.org, each one switchable),
   Kita closing days, photos with crop (tray + up to twelve slots per month + cover, ready-made arrangement templates, photo editor on top of the page: move, scale, rotate, portrait, layers), season backgrounds and print settings.
+- Selectable fonts for titles and for the calendar.
 - Autosave in the browser (IndexedDB); download a ZIP backup (with or without photos) and load it again, completely or without the photos (last year's style).
 - The PDF is rendered by `render_core.py` (reportlab + Pillow) running in Pyodide inside a Web Worker.
 
@@ -31,7 +32,7 @@ Push to `main`; `.github/workflows/pages.yml` publishes the site to GitHub Pages
 | `render_core.py` | Calendar renderer, adapted from `render_cal.py`; `render_pdf(project, pages, img_root)` |
 | `default_scenes.json`, `defaults/` | Default season backgrounds, BW holidays, closing days |
 | `vendor/` | reportlab 4.3.1 and chardet wheels (not in Pyodide), installed with micropip |
-| `fonts/` | DejaVu Sans (Bitstream Vera license), embedded in the PDF |
+| `fonts/` | DejaVu, Quicksand, Patrick Hand, Pacifico, Great Vibes, Amatic SC (license files included), embedded in the PDF |
 
 ## Pyodide spike verdict
 

@@ -20,7 +20,8 @@ const ready = (async () => {
   step(4, "Schriften laden");
   py.FS.mkdirTree("/app/fonts");
   const fetchBytes = async p => new Uint8Array(await (await fetch(root + p)).arrayBuffer());
-  for (const p of ["render_core.py", "default_scenes.json", "fonts/DejaVuSans.ttf", "fonts/DejaVuSans-Bold.ttf"]) py.FS.writeFile("/app/" + p, await fetchBytes(p));
+  const fontFiles = ["DejaVuSans", "DejaVuSans-Bold", "DejaVuSerif", "DejaVuSerif-Bold", "Quicksand-Regular", "Quicksand-Bold", "PatrickHand-Regular", "Pacifico-Regular", "GreatVibes-Regular", "AmaticSC-Bold"];
+  for (const p of ["render_core.py", "default_scenes.json", ...fontFiles.map(f => `fonts/${f}.ttf`)]) py.FS.writeFile("/app/" + p, await fetchBytes(p));
   py.runPython("import sys; sys.path.insert(0, '/app')\nimport render_core, json");
   post({ type: "ready" });
 })().catch(e => { post({ type: "status", text: "Start fehlgeschlagen: " + e }); throw e; });

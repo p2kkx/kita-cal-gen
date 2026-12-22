@@ -5,7 +5,12 @@ from datetime import date
 
 sys.path.insert(0, os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 from tests.helpers import IMG_ROOT, default_project, pdfinfo, write_tmp  # noqa: E402
+from tests.test_scenes import raster  # noqa: E402
 import render_core  # noqa: E402
+
+
+def page_of(project, page="03"):
+    return raster(write_tmp(render_core.render_pdf(project, [page], IMG_ROOT)), 1)
 
 
 class RenderCore(unittest.TestCase):
@@ -121,6 +126,12 @@ class DateRule(unittest.TestCase):
         rule = [{"name": "Fronleichnam", "holiday": True, "date": "2027-05-27"}]
         self.assertIn(("Fronleichnam", "holiday"), render_core.events_for(2027, rule, [])[date(2027, 5, 27)])
         self.assertEqual(render_core.events_for(2028, rule, []), {})
+
+
+class Fonts(unittest.TestCase):
+    def test_every_font_renders_and_looks_different(self):
+        looks = {page_of({**default_project(), "fonts": {"title": k, "text": k}}) for k in render_core.FONTS}
+        self.assertEqual(len(looks), len(render_core.FONTS))
 
 
 if __name__ == "__main__":

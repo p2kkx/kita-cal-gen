@@ -12,6 +12,7 @@ const iso = v => {
   return d.getUTCMonth() === +m[2] - 1 && d.getUTCDate() === +m[3];
 };
 const check = ok => { if (!ok) fail(); };
+const FONT_KEYS = ["sans", "serif", "quicksand", "patrick", "pacifico", "greatvibes", "amatic"];
 
 function holiday(h) {
   check(isObj(h) && str(h.name) && (h.holiday === undefined || typeof h.holiday === "boolean") && (h.off === undefined || typeof h.off === "boolean"));
@@ -68,6 +69,7 @@ export function validateProject(p) {
       }
     }
   }
+  if (p.fonts !== undefined) check(isObj(p.fonts) && Object.entries(p.fonts).every(([k, v]) => ["title", "text"].includes(k) && FONT_KEYS.includes(v)));
   if (p.colors !== undefined) {
     check(isObj(p.colors) && Array.isArray(p.colors.weekdays) && p.colors.weekdays.length === 7 && p.colors.weekdays.every(colour));
     check(isObj(p.colors.bubbles) && Object.keys(p.colors.bubbles).sort().join() === "holiday,kita,other" && Object.values(p.colors.bubbles).every(colour));

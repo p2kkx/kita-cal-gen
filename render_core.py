@@ -532,14 +532,26 @@ def draw_photos(c, paths, x, y, w, h, framed=True, custom=None):
 
 
 # ---------------------------------------------------------------- calendar page
-def fonts():
-    """Bundled DejaVu fonts (the browser has no system fonts); Helvetica if they are missing."""
-    reg, bold = (os.path.join(HERE, "fonts", n) for n in ("DejaVuSans.ttf", "DejaVuSans-Bold.ttf"))
-    if os.path.exists(reg) and os.path.exists(bold):
-        pdfmetrics.registerFont(TTFont("Body", reg))
-        pdfmetrics.registerFont(TTFont("BodyBold", bold))
-        return "Body", "BodyBold"
-    return "Helvetica", "Helvetica-Bold"
+# key: (regular file, bold file, handwriting?, size factor for titles)
+FONTS = {"sans": ("DejaVuSans", "DejaVuSans-Bold", False, 1.0), "serif": ("DejaVuSerif", "DejaVuSerif-Bold", False, 1.0),
+         "quicksand": ("Quicksand-Regular", "Quicksand-Bold", False, 1.05), "patrick": ("PatrickHand-Regular", "PatrickHand-Regular", True, 1.2),
+         "pacifico": ("Pacifico-Regular", "Pacifico-Regular", True, 1.0), "greatvibes": ("GreatVibes-Regular", "GreatVibes-Regular", True, 1.5),
+         "amatic": ("AmaticSC-Bold", "AmaticSC-Bold", True, 1.45)}
+
+
+def fonts(key):
+    """Register the bundled font family (the browser has no system fonts); returns (regular, bold)."""
+    names = FONTS.get(key, FONTS["sans"])[:2]
+    for name in names:
+        if name not in pdfmetrics.getRegisteredFontNames():
+            pdfmetrics.registerFont(TTFont(name, os.path.join(HERE, "fonts", name + ".ttf")))
+    return names
+
+
+def title_font(key):
+    """(bold font, size factor, case transform) for headline text: the kita name and the month/year header."""
+    _, _, script, factor = FONTS.get(key, FONTS["sans"])
+    return fonts(key)[1], factor, (lambda t: t.title()) if script else (lambda t: t.upper())
 
 
 def tally(c, x, y, n, col, h):
@@ -580,7 +592,7 @@ def cover_choice(art_dir):
     return (files[0], None) if files else None
 
 
-def draw_cover(c, year, name, art_dir, f_reg, f_bold):
+def draw_cover(c, year, name, art_dir, f_reg, f_bold, title_key):
     art_h = PAGE_H / 2
     c.setFillColor(hexc(SCENES["cover_bg"]))
     c.rect(-BLEED, -BLEED, PAGE_W + 2 * BLEED, PAGE_H + 2 * BLEED, stroke=0, fill=1)
@@ -598,20 +610,21 @@ def draw_cover(c, year, name, art_dir, f_reg, f_bold):
             c.rect(x0, PAGE_H - art_h - 3 * MM, w, 3 * MM, stroke=0, fill=1)
 
     # title
+    f_title, factor, case = title_font(title_key)
     c.setFillColor(hexc("#2B2B2B"))
-    c.setFont(f_bold, 30)
-    c.drawCentredString(PAGE_W / 2, PAGE_H - art_h - 28 * MM, name.upper())
-    c.setFont(f_bold, 78)
+    c.setFont(f_title, 30 * factor)
+    c.drawCentredString(PAGE_W / 2, PAGE_H - art_h - 28 * MM, case(name))
+    c.setFont(f_title, 78 * factor)
     title = "KALENDER"
-    tw = c.stringWidth(title, f_bold, 78)
+    tw = c.stringWidth(title, f_title, 78 * factor)
     sx = (PAGE_W - tw) / 2
     cx = sx
     for i, ch in enumerate(title):  # letters in weekday colours
         c.setFillColor(hexc(COL[i % 5]))
         c.drawString(cx, PAGE_H - art_h - 65 * MM, ch)
-        cx += c.stringWidth(ch, f_bold, 78)
+        cx += c.stringWidth(ch, f_title, 78 * factor)
     c.setFillColor(hexc("#2B2B2B"))
-    c.setFont(f_bold, 64)
+    c.setFont(f_title, 64 * factor)
     c.drawCentredString(PAGE_W / 2, PAGE_H - art_h - 95 * MM, str(year))
 
     # four season badges
@@ -621,7 +634,7 @@ def draw_cover(c, year, name, art_dir, f_reg, f_bold):
         draw_badge(c, gap + i * (bw + gap), 20 * MM, bw, bh, sn, m, f_bold)
 
 
-def draw_page(c, year, month, ev, art_dir, f_reg, f_bold):
+def draw_page(c, year, month, ev, art_dir, f_reg, f_bold, title_key):
     seasons, season = season_spans(year, month)  # background etc. follow the main season
     s_label, s_col, s_dark, s_bg = SEASONS[season]
     c.setFillColor(hexc(s_bg))
@@ -643,13 +656,14 @@ def draw_page(c, year, month, ev, art_dir, f_reg, f_bold):
     top = PAGE_H - art_h - 3 * MM
     # header: month name, tally, year, season badge
     hy = top - 17 * MM
+    f_title, factor, _ = title_font(title_key)
     c.setFillColor(hexc(s_col))
-    c.setFont(f_bold, 40)
+    c.setFont(f_title, 40 * factor)
     name = MONTHS[month - 1]
     c.drawString(margin, hy, name)
-    xx = margin + c.stringWidth(name, f_bold, 40) + 8 * MM
+    xx = margin + c.stringWidth(name, f_title, 40 * factor) + 8 * MM
     tally(c, xx, hy - 1 * MM, month, s_col, 11 * MM)
-    c.setFont(f_bold, 26)
+    c.setFont(f_title, 26 * factor)
     c.drawString(margin, hy - 12 * MM, str(year))  # year below the month name
 
     bw, bh = 34 * MM, 27 * MM
@@ -784,7 +798,9 @@ def render_pdf(project, pages, img_root, preview=False):
         global JPEG_QUALITY
         JPEG_QUALITY = 70
     set_colors(project.get("colors") or DEFAULT_COLORS)  # never keep the colours of an earlier render
-    f_reg, f_bold = fonts()
+    chosen = project.get("fonts") or {}
+    f_reg, f_bold = fonts(chosen.get("text"))
+    title_key = chosen.get("title")
     ev = events_for(year, project["holidays"], project["closing_days"])
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=(PAGE_W + 2 * BLEED, PAGE_H + 2 * BLEED))
@@ -799,8 +815,8 @@ def render_pdf(project, pages, img_root, preview=False):
 
     for p in pages:
         if p == "cover":
-            page(draw_cover, year, project["name"], img_root, f_reg, f_bold)
+            page(draw_cover, year, project["name"], img_root, f_reg, f_bold, title_key)
         else:
-            page(draw_page, year, int(p), ev, img_root, f_reg, f_bold)
+            page(draw_page, year, int(p), ev, img_root, f_reg, f_bold, title_key)
     c.save()
     return buf.getvalue()
