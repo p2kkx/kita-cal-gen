@@ -3,8 +3,10 @@
 import { state, update } from "../app.js";
 import { getPhoto } from "../store.js";
 import { geom } from "../viewer.js";
-import { autoLayout, frameSize, shownIds, AREA } from "./layout.js";
+import { autoLayout, frameSize, photoHeight, shownIds, AREA } from "./layout.js";
 import { cropBox } from "./crop_math.js";
+import { templateOf } from "./templates.js";
+import { focusCrop } from "./tray.js";
 
 const NS = "http://www.w3.org/2000/svg";
 const $ = id => document.getElementById(id);
@@ -56,9 +58,10 @@ export async function renderOverlay() {
   const custom = p.layouts?.[page]?.length === ids.length;
   const cur = norm((custom ? p.layouts[page] : autoLayout(ids.length, framed)).map(b => ({ ...b })));
   selected = Math.min(selected, ids.length - 1);
-  const urls = await Promise.all(ids.map((id, i) => cropThumb(id, p.photos[id].crop, cur[i].portrait ? 2 / 3 : 3 / 2)));
+  const urls = await Promise.all(ids.map((id, i) => cropThumb(id, p.photos[id].crop, cur[i].pw / photoHeight(cur[i].pw, cur[i].portrait, cur[i].ph))));
   if (my !== seq || dragging) return;  // a newer render replaced this one, or a photo was grabbed meanwhile
-  ctx = { page, ids, framed, cur, custom };
+  const free = custom && templateOf(p.layouts[page], framed, AREA) === -1;
+  ctx = { page, ids, framed, cur, custom, free };
 
   const b = geom.bleed;
   svg.setAttribute("viewBox", `${-b} ${-b} ${AREA.w + 2 * b} ${PAGE_H + 2 * b}`);
@@ -77,7 +80,7 @@ export async function renderOverlay() {
 
   const groups = [], parts = [];
   const draw = i => {
-    const c = cur[i], f = frameSize(c.pw, framed, c.portrait), { frame, img, hs, hr, stem } = parts[i], ph = c.portrait ? c.pw * 1.5 : c.pw / 1.5;
+    const c = cur[i], f = frameSize(c.pw, framed, c.portrait, c.ph), { frame, img, hs, hr, stem } = parts[i], ph = photoHeight(c.pw, c.portrait, c.ph);
     frame.setAttribute("x", -f.w / 2); frame.setAttribute("y", -f.h / 2); frame.setAttribute("width", f.w); frame.setAttribute("height", f.h);
     img.setAttribute("x", -c.pw / 2); img.setAttribute("y", -f.h / 2 + f.top); img.setAttribute("width", c.pw); img.setAttribute("height", ph);
     hs.setAttribute("x", f.w / 2 - 3); hs.setAttribute("y", f.h / 2 - 3);
@@ -105,27 +108,46 @@ export async function renderOverlay() {
   function start(e, i, target, mode) {
     e.preventDefault();
     selected = i;
+    focusCrop(ids[i]);
     groups.forEach((x, j) => x.classList.toggle("sel", j === i));
     label();
     const pt = ev => { const q = new DOMPoint(ev.clientX, ev.clientY).matrixTransform(svg.getScreenCTM().inverse()); return { x: q.x, y: AREA.h - q.y }; };
     const from = pt(e), orig = { ...cur[i] };
     const dist0 = Math.hypot(from.x - orig.cx, from.y - orig.cy) || 1;
-    let moved = false;
+    let moved = false, hoverTarget = null;
+    const setHover = j => { if (j === hoverTarget) return; if (hoverTarget != null) groups[hoverTarget].classList.remove("target"); hoverTarget = j; if (j != null) groups[j].classList.add("target"); };
     dragging = true;
     target.setPointerCapture?.(e.pointerId);
     target.onpointermove = ev => {
       const q = pt(ev), c = cur[i];
       if (mode === "move") { c.cx = orig.cx + q.x - from.x; c.cy = orig.cy + q.y - from.y; }
-      else if (mode === "scale") c.pw = Math.min(200, Math.max(30, orig.pw * Math.hypot(q.x - orig.cx, q.y - orig.cy) / dist0));
+      else if (mode === "scale") resize(c, orig, orig.pw * Math.hypot(q.x - orig.cx, q.y - orig.cy) / dist0);
       else c.rot = Math.max(-45, Math.min(45, Math.round(Math.atan2(-(q.x - orig.cx), q.y - orig.cy) * 180 / Math.PI * 2) / 2));
       clampInside(i, orig); moved = true; draw(i); label();
+      if (mode === "move" && !ctx.free) {  // show which photo would be replaced
+        const j = cur.findIndex((o, k) => k !== i && overFrame(c, o, framed));
+        setHover(j >= 0 ? j : null);
+      }
     };
     target.onpointerup = target.onpointercancel = () => {
       target.onpointermove = target.onpointerup = target.onpointercancel = null;
       dragging = false;
-      if (moved) save(); else renderOverlay();
+      if (mode === "move" && !ctx.free) {  // not free: dragging onto another photo swaps them instead of moving freely
+        const j = moved ? cur.findIndex((o, k) => k !== i && overFrame(cur[i], o, framed)) : -1;
+        if (j >= 0) update(pr => { const s = pr.slots[page], a = s.indexOf(ids[i]), b = s.indexOf(ids[j]); [s[a], s[b]] = [s[b], s[a]]; });
+        else renderOverlay();  // not dropped on another photo: snap back, nothing changes
+      } else if (moved) save(); else renderOverlay();
     };
   }
+}
+
+/** Is `a`'s centre over `b`'s frame (used to detect a drop onto another photo)? */
+const overFrame = (a, b, framed) => { const f = frameSize(b.pw, framed, b.portrait, b.ph); return Math.abs(a.cx - b.cx) <= f.w / 2 && Math.abs(a.cy - b.cy) <= f.h / 2; };
+
+/** Set the width of a photo; a template cell keeps its shape. */
+function resize(c, orig, pw) {
+  c.pw = Math.min(200, Math.max(30, pw));
+  if (orig.ph) c.ph = orig.ph * c.pw / orig.pw;
 }
 
 /** A frame may stick out OVERHANG mm over the page edges (into the bleed, it is trimmed there).
@@ -140,13 +162,13 @@ function clampInside(i, from = ctx.cur[i]) {
 function label() {
   if (!ctx) return;
   const b = ctx.cur[selected];
-  $("lay-size").value = b.pw; $("lay-rot").value = b.rot; $("lay-portrait").checked = !!b.portrait;
+  $("lay-size").value = b.pw; $("lay-rot").value = b.rot; $("lay-portrait").checked = b.ph ? b.ph > b.pw : !!b.portrait;
   $("lay-size-v").textContent = Math.round(b.pw) + " mm"; $("lay-rot-v").textContent = Math.round(b.rot * 2) / 2 + "°";
 }
 
 function save() {
   const { page, cur } = ctx;
-  update(pr => { (pr.layouts ||= {})[page] = norm(cur).map(b => ({ cx: +b.cx.toFixed(2), cy: +b.cy.toFixed(2), pw: +b.pw.toFixed(2), rot: +b.rot.toFixed(2), ...(b.portrait ? { portrait: true } : {}), z: b.z })); });
+  update(pr => { (pr.layouts ||= {})[page] = norm(cur).map(b => ({ cx: +b.cx.toFixed(2), cy: +b.cy.toFixed(2), pw: +b.pw.toFixed(2), rot: +b.rot.toFixed(2), ...(b.ph ? { ph: +b.ph.toFixed(2) } : {}), ...(b.portrait ? { portrait: true } : {}), z: b.z })); });
 }
 
 /** Options: current state label, "Automatisch anordnen", then the months that have their own layout. */
@@ -168,11 +190,12 @@ function fillArrange(mode) {
 
 export function initLayoutTools() {
   const size = $("lay-size"), rot = $("lay-rot");
-  size.oninput = () => { if (!ctx) return; ctx.cur[selected].pw = Number(size.value); clampInside(selected); ctx.draw(selected); label(); };
+  size.oninput = () => { if (!ctx) return; resize(ctx.cur[selected], { ...ctx.cur[selected] }, Number(size.value)); clampInside(selected); ctx.draw(selected); label(); };
   rot.oninput = () => { if (!ctx) return; ctx.cur[selected].rot = Number(rot.value); ctx.draw(selected); label(); };
   size.onchange = () => { if (ctx) { size.oninput(); save(); } };
   rot.onchange = () => { if (ctx) { rot.oninput(); save(); } };
-  $("lay-portrait").onchange = e => { if (!ctx) return; ctx.cur[selected].portrait = e.target.checked; clampInside(selected); save(); };
+  $("lay-portrait").onchange = e => { if (!ctx) return; const c = ctx.cur[selected];
+    if (c.ph) [c.pw, c.ph] = [c.ph, c.pw]; else c.portrait = e.target.checked; clampInside(selected); save(); };
   const layer = d => { if (!ctx) return; const o = [...ctx.cur.keys()].sort((a, b) => ctx.cur[a].z - ctx.cur[b].z), r = o.indexOf(selected), t = r + d; if (t < 0 || t >= o.length) return; [ctx.cur[selected].z, ctx.cur[o[t]].z] = [ctx.cur[o[t]].z, ctx.cur[selected].z]; save(); };
   $("lay-front").onclick = () => layer(1);
   $("lay-back").onclick = () => layer(-1);

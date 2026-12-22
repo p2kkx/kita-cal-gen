@@ -368,12 +368,12 @@ def images_in(art_dir, folder, limit):
 
 GAP = 6  # mm between photos
 ROWS = {1: [1], 2: [2], 3: [2, 1], 4: [2, 2], 5: [3, 2], 6: [3, 3], 7: [4, 3], 8: [4, 4]}  # photos per row, top row first
-TILT = [2.0, -2.5, -1.5, 2.5, 1.5, -2.0, 2.0, -1.5]  # degrees, counter-clockwise (framed photos only)
+TILT = [2.0, -2.5, -1.5, 2.5, 1.5, -2.0, 2.0, -1.5, 1.5, -2.5, 2.5, -2.0]  # degrees, counter-clockwise (framed photos only)
 CLASSIC = [(0.27, 0.68, 2.0), (0.73, 0.69, -2.5), (0.27, 0.255, -1.5), (0.73, 0.245, 2.5)]  # 4 framed photos: centre fractions + tilt
 
 
 def _custom_boxes(n, framed, custom):
-    """Boxes from hand-placed photos [{cx, cy, pw, rot}] (mm from the bottom left of the artwork half; centre of the frame), or None when unusable."""
+    """Boxes from hand-placed photos [{cx, cy, pw, rot, ph?}] (mm from the bottom left of the artwork half; centre of the frame), or None when unusable."""
     if not isinstance(custom, list) or len(custom) != n:
         return None
     out = []
@@ -385,6 +385,13 @@ def _custom_boxes(n, framed, custom):
         if not (10 <= pw <= 400 and -45 <= rot <= 45):
             return None
         ph = pw * 1.5 if c.get("portrait") is True else pw / 1.5
+        if "ph" in c:  # a template cell: any shape, the photo is cropped to it
+            try:
+                ph = float(c["ph"])
+            except (TypeError, ValueError):
+                return None
+            if not 5 <= ph <= 500:
+                return None
         side, top, bot = (4, 5.5, 10) if framed else (0, 0, 0)
         w, h = pw + 2 * side, ph + top + bot
         out.append({"x": cx - w / 2, "y": cy - h / 2,
@@ -392,8 +399,34 @@ def _custom_boxes(n, framed, custom):
     return out
 
 
+def _photo_layout_many(n, framed, area_w, area_h):
+    """9..12 photos: no hand-picked row counts beyond 8 (ROWS), so the row count that fits the biggest photos wins."""
+    band_x, band_w = 12, area_w - 24
+    band_y, band_h = 7, area_h - 27
+    best = None
+    for nrows in range(1, n + 1):
+        cols = math.ceil(n / nrows)
+        k = 1 if cols <= 3 else 0.7
+        side, top, bot = (4 * k, 5.5 * k, 10 * k) if framed else (0, 0, 0)
+        pw = min((band_w - (cols - 1) * GAP) / cols - 2 * side, ((band_h - (nrows - 1) * GAP) / nrows - top - bot) * 1.5, 190)
+        if best is None or pw > best[0]:
+            best = (pw, nrows, side, top, bot)
+    pw, nrows, side, top, bot = best
+    ph = pw / 1.5
+    fw, fh = pw + 2 * side, ph + top + bot
+    y_top = band_y + band_h - (band_h - (nrows * fh + (nrows - 1) * GAP)) / 2
+    out = []
+    for r in range(nrows):
+        count = n // nrows + (1 if r < n % nrows else 0)
+        x0 = band_x + (band_w - (count * fw + (count - 1) * GAP)) / 2
+        for j in range(count):
+            out.append({"x": x0 + j * (fw + GAP), "y": y_top - fh - r * (fh + GAP), "w": fw, "h": fh, "pw": pw, "ph": ph,
+                        "side": side, "top": top, "bot": bot, "rot": TILT[len(out)] if framed else 0})
+    return out
+
+
 def photo_layout(n, framed, area_w, area_h, custom=None):
-    """Where n (1..8) photos of 3:2 go in an area_w x area_h mm artwork zone (origin bottom left).
+    """Where n (1..12) photos of 3:2 go in an area_w x area_h mm artwork zone (origin bottom left).
 
     Returns one dict per photo: x, y, w, h = the frame (the photo itself when unframed) in mm, pw, ph = the photo,
     side, top, bot = frame borders, rot = tilt. Photos keep 7 mm from the bottom (season stripe) and 20 mm from the top
@@ -406,6 +439,8 @@ def photo_layout(n, framed, area_w, area_h, custom=None):
         ph, side, top, bot = pw / 1.5, 4, 5.5, 10
         return [{"x": area_w * fx - (pw + 2 * side) / 2, "y": area_h * fy - (ph + top + bot) / 2, "w": pw + 2 * side, "h": ph + top + bot,
                  "pw": pw, "ph": ph, "side": side, "top": top, "bot": bot, "rot": rot} for fx, fy, rot in CLASSIC]
+    if n not in ROWS:
+        return _photo_layout_many(n, framed, area_w, area_h)
     rows = ROWS[n]
     cols, nrows = max(rows), len(rows)
     k = 1 if cols <= 3 else 0.7  # thinner frame borders for many small photos
@@ -594,7 +629,7 @@ def draw_page(c, year, month, ev, art_dir, f_reg, f_bold):
 
     # top half: artwork
     art_h = PAGE_H / 2
-    photos = images_in(art_dir, month_dir(month), 8)
+    photos = images_in(art_dir, month_dir(month), 12)
     if photos:  # generated scene as backdrop, low ground so the trees stay rooted next to the photos
         draw_art(c, month, -BLEED, PAGE_H - art_h, PAGE_W + 2 * BLEED, art_h + BLEED, season, gh=0.14)
         draw_photos(c, photos, 0, PAGE_H - art_h, PAGE_W, art_h - (BINDING - 20 * MM), PHOTO_FRAME, PHOTO_LAYOUTS.get(f"{month:02d}"))  # 20 mm = the layout's own clearance

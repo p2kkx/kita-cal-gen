@@ -107,6 +107,14 @@ main { position: relative; }
 
 #lay-size-v, #lay-rot-v { display: inline-block; min-width: 7ch; text-align: left; font-variant-numeric: tabular-nums; }  /* fixed width: the controls behind do not jump */
 
+#templates { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+#templates button { padding: 4px; border: 2px solid #ccc; border-radius: 6px; background: #fff; min-height: 56px; }
+#templates button.active { border-color: #3b7fc4; }
+#templates svg { display: block; width: 100%; fill: #bbb; }
+#templates .hint { grid-column: 1 / -1; }
+
+#overlay .photo.target .frame { stroke: #3b7fc4; stroke-width: 1.5; }  /* the photo that would be replaced by the one being dragged */
+
 /* ---- phones (portrait or landscape): tab bar, foldable panel, preview below. The desktop layout above stays as it is. */
 @media (max-width: 720px), (max-height: 500px) and (pointer: coarse) {
   body { display: flex; flex-direction: column; height: auto; min-height: 100dvh; }

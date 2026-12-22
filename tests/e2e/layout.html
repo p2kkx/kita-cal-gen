@@ -41,10 +41,39 @@ const png = (w, h, color) => new Promise(r => { const c = Object.assign(document
   if ($("lay-rot-v").getBoundingClientRect().width !== w0 || $("lay-portrait").getBoundingClientRect().left !== x0r) throw new Error("rotation label changes the layout");
   $("lay-rot").value = 0; $("lay-rot").dispatchEvent(new Event("input"));
 
-  // move
+  // while automatic/template arrangement is active, dragging a photo onto another one highlights it, then swaps them on drop
+  const idsBefore = [...project().slots["03"]];
+  const g1 = photos().find(g => g.dataset.i === "1"), [gx, gy] = centre(g0()), [tx, ty] = centre(g1);
+  g0().setPointerCapture = () => {};
+  g0().dispatchEvent(ev("pointerdown", { clientX: gx, clientY: gy }));
+  g0().dispatchEvent(ev("pointermove", { clientX: tx, clientY: ty }));
+  if (!g1.classList.contains("target")) throw new Error("hovered photo should be highlighted");
+  g0().dispatchEvent(ev("pointerup", { clientX: tx, clientY: ty }));
+  await until(() => project().slots["03"][0] === idsBefore[1] && project().slots["03"][1] === idsBefore[0], "drag onto another photo swaps them");
+  if (project().layouts) throw new Error("swapping must not store a layout");
+  await settled();
+
+  // dropping on empty space leaves the automatic arrangement untouched
   const [x0, y0] = centre(g0());
   drag(g0(), [x0 + 40, y0 + 20]);
-  await until(() => project().layouts?.["03"]?.length === 3, "layout stored after the drag");
+  await settled();
+  if (project().layouts) throw new Error("a drop on empty space must not store a layout");
+
+  // "Frei" switches the month to free placement: move, scale, rotate
+  [...doc().querySelectorAll("#templates button")].find(b => b.getAttribute("aria-label") === "Frei").click();
+  await until(() => project().layouts?.["03"]?.length === 3, "Frei freezes the current arrangement");
+  await settled();
+
+  // clicking a photo in the big editor selects it in the crop editor below, too
+  const g2 = photos().find(g => g.dataset.i === "2"), id2 = project().slots["03"][2], [cx2, cy2] = centre(g2);
+  g2.setPointerCapture = () => {};
+  g2.dispatchEvent(ev("pointerdown", { clientX: cx2, clientY: cy2 }));
+  g2.dispatchEvent(ev("pointerup", { clientX: cx2, clientY: cy2 }));
+  await until(() => doc().querySelectorAll("#slots .slot")[project().slots["03"].indexOf(id2)]?.classList.contains("current"), "crop editor follows the big editor's selection");
+
+  // move
+  drag(g0(), [x0 + 40, y0 + 20]);
+  await until(() => project().layouts["03"][0].cx !== lay.autoLayout(3, true)[0].cx, "free move changes the position");
   await settled();
   const moved = project().layouts["03"][0], auto = lay.autoLayout(3, true)[0];
   if (!(moved.cx > auto.cx + 5 && moved.cy < auto.cy - 3)) throw new Error("photo did not move right/down: " + JSON.stringify([auto, moved]));

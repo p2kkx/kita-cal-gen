@@ -51,8 +51,8 @@ const dnd = (from, to) => { const dt = new (win().DataTransfer)(); const ev = (t
   await until(() => project().slots["03"][1] === null && thumbs().length === 4, "freed");
   // warning marker: March has fewer than four photos
   if (!doc().querySelector("#page option[value='03']").textContent.includes("(1)")) throw new Error("month label should show the photo count");
-  // up to 8 slots, frame switch
-  if (doc().querySelectorAll("#slots .slot").length !== 8) throw new Error("expected 8 slots");
+  // up to 12 slots, frame switch
+  if (doc().querySelectorAll("#slots .slot").length !== 12) throw new Error("expected 12 slots");
   const frame = doc().getElementById("photo-frame");
   frame.checked = false; frame.dispatchEvent(new Event("change", { bubbles: true }));
   await until(() => project().photo_frame === false, "frame switched off");

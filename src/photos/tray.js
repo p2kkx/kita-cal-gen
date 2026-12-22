@@ -4,6 +4,8 @@ import { mountCrop } from "./crop.js";
 import { workingCopy } from "./work.js";
 import { state, update, PAGES } from "../app.js";
 import { MAX_PHOTOS } from "./sync.js";
+import { AREA, autoLayout, shownIds } from "./layout.js";
+import { templatesFor, templateItems, templateOf, cells } from "./templates.js";
 
 const MAX_PX = 3500;  // long edge of the stored working copy
 const urls = new Map();
@@ -41,6 +43,41 @@ function moveZoom(e) {
 }
 const hideZoom = () => { zoomBox().style.display = "none"; };
 
+/** Show `id` in the crop editor below, as if its slot had been clicked (used when the big page editor selects a photo). */
+export function focusCrop(id) {
+  cropId = id;
+  if (active && active.box.isConnected && state.section === "photos" && state.page === active.page) active.redraw();
+}
+
+/** Buttons for "automatic" and the ready-made arrangements that fit the number of photos on the page. */
+function drawTemplates(box, project, page, redraw) {
+  const n = shownIds(project, page).length;
+  if (!n) { box.innerHTML = `<p class="hint">Sobald Fotos in den Plätzen liegen, erscheinen hier passende Vorlagen.</p>`; return; }
+  const framed = project.photo_frame !== false, size = AREA;
+  const layout = project.layouts?.[page]?.length === n ? project.layouts[page] : null;
+  const current = templateOf(layout, framed, size);
+  const choose = (label, rects, active, apply) => {
+    const b = Object.assign(document.createElement("button"), { title: label, className: active ? "active" : "" });
+    b.setAttribute("aria-label", label);
+    b.setAttribute("aria-pressed", String(active));
+    b.innerHTML = rects;
+    b.onclick = () => { update(apply); redraw(); };
+    box.append(b);
+  };
+  choose("Automatisch", "<span>Auto</span>", !layout, p => { delete p.layouts?.[page]; });
+  templatesFor(n).forEach((t, i) => {
+    const [w, h] = [t[0].length, t.length], ux = size.w / w, uy = size.h / h;
+    const rects = cells(t).map(c => `<rect x="${c.x * ux + 3}" y="${c.y * uy + 3}" width="${c.w * ux - 6}" height="${c.h * uy - 6}"/>`).join("");
+    choose(`Vorlage ${i + 1}`, `<svg viewBox="0 0 ${size.w} ${size.h}">${rects}</svg>`, current === i, p => { (p.layouts ||= {})[page] = templateItems(t, framed, size); });
+  });
+  choose("Frei", "<span>Frei</span>", !!layout && current === -1, p => {
+    const base = layout || autoLayout(n, framed);
+    // shortcut: a 0.0001mm nudge keeps this from ever matching a template exactly, so "Frei" always shows active once chosen; upgrade only if exact-position reproducibility ever matters.
+    (p.layouts ||= {})[page] = base.map((it, i) => (i === 0 ? { ...it, cx: it.cx + 0.0001 } : { ...it }));
+  });
+  box.insertAdjacentHTML("beforeend", `<p class="hint">Vorlage wählen oder die Fotos auf der Seite frei verschieben. Das erste Foto bekommt den größten Platz.</p>`);
+}
+
 /** Store the files as photos of `page` ("cover" or "01".."12"); EXIF rotation is applied, the long edge is capped. */
 export async function addPhotos(files, page) {
   for (const file of files) {
@@ -71,7 +108,8 @@ export const photosSection = {
       <h3>Plätze</h3>
       ${page === "cover" ? "" : `<label class="row check"><span>Fotos mit weißem Rahmen</span><input id="photo-frame" type="checkbox" ${project.photo_frame === false ? "" : "checked"}></label>`}
       <div id="slots" class="${page === "cover" ? "cover" : "month"}"></div>
-      <p class="hint">Foto aus der Ablage in einen Platz ziehen (oder Foto anklicken, dann den Platz). Bis zu 8 Fotos pro Monat; die Anordnung passt sich der Anzahl an. Platz anklicken zum Bearbeiten: ziehen = verschieben, Mausrad = zoomen, ⟲ ⟳ = drehen.</p>
+      <p class="hint">Foto aus der Ablage in einen Platz ziehen (oder Foto anklicken, dann den Platz). Bis zu 12 Fotos pro Monat; die Anordnung passt sich der Anzahl an. Platz anklicken zum Bearbeiten: ziehen = verschieben, Mausrad = zoomen, ⟲ ⟳ = drehen.</p>
+      ${page === "cover" ? "" : `<h3>Anordnung</h3><div id="templates"></div>`}
       <div id="crop"></div>
       <p><button id="photos-next" class="primary">Fertig – nächste Seite ▶</button></p>`;
     redrawCount++;
@@ -79,7 +117,19 @@ export const photosSection = {
     active = { box, page, redraw };
     const place = (id, i) => update(p => { const s = slotsOf(p, page); s[i] = id; });
 
-    box.querySelector("#photo-frame")?.addEventListener("change", e => update(p => { p.photo_frame = e.target.checked; }));
+    box.querySelector("#photo-frame")?.addEventListener("change", e => {
+      update(p => {
+        const framed = e.target.checked;
+        for (const [m, lay] of Object.entries(p.layouts || {})) {  // template cells include the frame: fit them again
+          const t = templateOf(lay, p.photo_frame !== false, AREA);
+          if (t >= 0) p.layouts[m] = templateItems(templatesFor(lay.length)[t], framed, AREA);
+        }
+        p.photo_frame = framed;
+      });
+      redraw();
+    });
+    const choices = box.querySelector("#templates");
+    if (choices) drawTemplates(choices, project, page, redraw);
     const slotsEl = box.querySelector("#slots");
     slots.forEach((id, i) => {
       const el = document.createElement("div");

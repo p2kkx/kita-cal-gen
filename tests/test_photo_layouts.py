@@ -17,7 +17,7 @@ AREA_W, AREA_H = 297.0, 210.0  # mm: the artwork half of a page
 class Layout(unittest.TestCase):
     def test_every_count_fits_the_band_without_overlap(self):
         for framed in (True, False):
-            for n in range(1, 9):
+            for n in range(1, 13):
                 with self.subTest(n=n, framed=framed):
                     boxes = render_core.photo_layout(n, framed, AREA_W, AREA_H)
                     self.assertEqual(len(boxes), n)
@@ -45,7 +45,7 @@ class Layout(unittest.TestCase):
         src = open(os.path.join(ROOT, "src", "photos", "sync.js"), encoding="utf-8").read()
         table = json.loads(re.search(r"PHOTO_WIDTH_MM = (\{.*?\});", src, re.S).group(1))
         for mode, framed in (("framed", True), ("plain", False)):
-            for n in range(1, 9):
+            for n in range(1, 13):
                 self.assertAlmostEqual(table[mode][str(n)], render_core.photo_layout(n, framed, AREA_W, AREA_H)[0]["pw"], delta=0.1, msg=f"{mode} {n}")
 
 
@@ -97,7 +97,7 @@ class Render(unittest.TestCase):
     def setUpClass(cls):
         cls.root = tempfile.mkdtemp()
         os.makedirs(os.path.join(cls.root, "03_maerz"))
-        for i in range(1, 9):
+        for i in range(1, 13):
             Image.new("RGB", (900, 600), (30 * i, 90, 200 - 20 * i)).save(os.path.join(cls.root, "03_maerz", f"{i}_a.jpg"))
 
     def render(self, n, framed):
@@ -111,7 +111,7 @@ class Render(unittest.TestCase):
 
     def test_every_count_renders_with_and_without_frame(self):
         for framed in (True, False):
-            for n in range(1, 9):
+            for n in range(1, 13):
                 with self.subTest(n=n, framed=framed):
                     self.assertIn("Pages:           1", pdfinfo(self.render(n, framed)))
 
