@@ -1,5 +1,4 @@
-// Easter egg: the cat from Ishiyumi visits the top edge of the bottom toolbar every 10 minutes, or right away when
-// someone types "yumi" into a note. What it does there is random, see cat_plan.js.
+// Hidden on purpose: do not mention it in the README, the UI or commit messages.
 import { ANIMS, plan } from "./cat_plan.js";
 
 const SCALE = 0.61;  // about 120px tall
@@ -49,9 +48,9 @@ async function visit() {
   requestAnimationFrame(tick);
 }
 
-let armed = true;  // do not trigger again on every keystroke while "yumi" stays in the text
+let armed = true;  // do not trigger again on every keystroke while the word stays in the text
 export function noteChanged(value) {
-  const has = /yumi/i.test(value || "");
+  const has = /\b(puk[iy]|yumi|mara)\b/i.test(value || "");
   if (has && armed) visit();
   armed = !has;
 }

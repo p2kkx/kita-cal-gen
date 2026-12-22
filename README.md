@@ -31,7 +31,7 @@ Push to `main`; `.github/workflows/pages.yml` publishes the site to GitHub Pages
 | `index.html`, `src/` | UI (ES modules), worker (`src/worker.js`), IndexedDB store, editors |
 | `render_core.py` | Calendar renderer, adapted from `render_cal.py`; `render_pdf(project, pages, img_root)` |
 | `default_scenes.json`, `defaults/` | Default season backgrounds, BW holidays, closing days |
-| `assets/` | Pattern thumbnails, cat sprites (from Ishiyumi, MIT) |
+| `assets/patterns/` | Pattern thumbnails |
 | `vendor/` | reportlab 4.3.1 and chardet wheels (not in Pyodide), installed with micropip |
 | `fonts/` | DejaVu, Quicksand, Patrick Hand, Pacifico, Great Vibes, Amatic SC (license files included), embedded in the PDF |
 

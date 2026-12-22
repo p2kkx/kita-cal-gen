@@ -1,5 +1,4 @@
-// What the cat does on a visit. Ported from src/app/cat.ts of Ishiyumi (another game by the same author, MIT);
-// frame numbers and recipes come from there. All lengths are in sheet pixels, cat.js scales them.
+// All lengths are in sheet pixels, cat.js scales them.
 const sheet = (file, w, h, ground) => ({ file: `assets/cat/${file}.webp`, w, h, ground });  // cell size; ground = where the paws are
 const MOVE = sheet("sheet1", 228, 197, 169), SIT = sheet("sheet2", 244, 183, 171), REST = sheet("sheet3", 234, 188, 171), WASH = sheet("sheet4", 222, 180, 168), PLAY = sheet("sheet5", 230, 191, 170);
 export const CELL_W = 244;
