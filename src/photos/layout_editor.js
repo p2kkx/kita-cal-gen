@@ -13,6 +13,7 @@ const MONTHS = ["Januar", "Februar", "März", "April", "Mai", "Juni", "Juli", "A
 const PAGE_H = 420;
 
 let selected = 0, lastPage = null, seq = 0;
+let dragging = false;  // the overlay must not be rebuilt under the pointer
 let ctx = null;  // {page, ids, framed, cur, custom} of the page being edited
 
 // --- thumbnails with the photo's own crop, so the editor shows what the PDF will print
@@ -40,6 +41,7 @@ const norm = cur => { [...cur.keys()].sort((a, b) => (cur[a].z ?? a) - (cur[b].z
 export const editorActive = () => state.page !== "cover" && !state.final && shownIds(state.project, state.page).length > 0;
 
 export async function renderOverlay() {
+  if (dragging) return;  // the drop redraws
   const my = ++seq, svg = $("overlay"), tools = $("lay-tools"), p = state.project, page = state.page;
   const ids = shownIds(p, page);
   tools.hidden = ids.length === 0;
@@ -55,7 +57,7 @@ export async function renderOverlay() {
   const cur = norm((custom ? p.layouts[page] : autoLayout(ids.length, framed)).map(b => ({ ...b })));
   selected = Math.min(selected, ids.length - 1);
   const urls = await Promise.all(ids.map((id, i) => cropThumb(id, p.photos[id].crop, cur[i].portrait ? 2 / 3 : 3 / 2)));
-  if (my !== seq) return;  // a newer render replaced this one
+  if (my !== seq || dragging) return;  // a newer render replaced this one, or a photo was grabbed meanwhile
   ctx = { page, ids, framed, cur, custom };
 
   const b = geom.bleed;
@@ -109,23 +111,30 @@ export async function renderOverlay() {
     const from = pt(e), orig = { ...cur[i] };
     const dist0 = Math.hypot(from.x - orig.cx, from.y - orig.cy) || 1;
     let moved = false;
+    dragging = true;
     target.setPointerCapture?.(e.pointerId);
     target.onpointermove = ev => {
       const q = pt(ev), c = cur[i];
       if (mode === "move") { c.cx = orig.cx + q.x - from.x; c.cy = orig.cy + q.y - from.y; }
       else if (mode === "scale") c.pw = Math.min(200, Math.max(30, orig.pw * Math.hypot(q.x - orig.cx, q.y - orig.cy) / dist0));
       else c.rot = Math.max(-45, Math.min(45, Math.round(Math.atan2(-(q.x - orig.cx), q.y - orig.cy) * 180 / Math.PI * 2) / 2));
-      clampInside(i); moved = true; draw(i); label();
+      clampInside(i, orig); moved = true; draw(i); label();
     };
-    target.onpointerup = () => { target.onpointermove = target.onpointerup = null; if (moved) save(); };
+    target.onpointerup = target.onpointercancel = () => {
+      target.onpointermove = target.onpointerup = target.onpointercancel = null;
+      dragging = false;
+      if (moved) save(); else renderOverlay();
+    };
   }
 }
 
-/** A frame may stick out OVERHANG mm over the page edges (into the bleed, it is trimmed there). */
-function clampInside(i) {
-  const c = ctx.cur[i], f = frameSize(c.pw, ctx.framed, c.portrait);
-  c.cx = Math.min(AREA.w + OVERHANG - f.w / 2, Math.max(-OVERHANG + f.w / 2, c.cx));
-  c.cy = Math.min(AREA.h + OVERHANG - f.h / 2, Math.max(-5 + f.h / 2, c.cy));
+/** A frame may stick out OVERHANG mm over the page edges (into the bleed, it is trimmed there).
+ * `from`: where it started; a photo that is already further out (or larger than the page) is not pulled back with a jump. */
+function clampInside(i, from = ctx.cur[i]) {
+  const c = ctx.cur[i], f = frameSize(c.pw, ctx.framed, c.portrait, c.ph);
+  const within = (v, a, b, start) => Math.min(Math.max(a, b, start), Math.max(Math.min(a, b, start), v));
+  c.cx = within(c.cx, -OVERHANG + f.w / 2, AREA.w + OVERHANG - f.w / 2, from.cx);
+  c.cy = within(c.cy, -5 + f.h / 2, AREA.h + OVERHANG - f.h / 2, from.cy);
 }
 
 function label() {

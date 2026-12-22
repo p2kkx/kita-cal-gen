@@ -56,7 +56,7 @@ export const loadSection = {
   render(box) {
     box.innerHTML = `<h2>Vorhandenen Kalender laden</h2>
       <p class="hint">Öffnet eine Sicherungsdatei (ZIP), die du unter „Speichern“ heruntergeladen hast.</p>
-      <p class="hint">Noch keine Sicherung vorhanden? Dann geh einfach zum nächsten Reiter „Projekt“ und beginne dort.</p>
+      <p class="hint">Noch keine Sicherung vorhanden? Dann beginne einfach im Reiter „Projekt“.</p>
       <p><button id="import-btn" class="primary">Sicherungsdatei öffnen …</button></p>
       <p><button id="import-style-btn">Ohne Fotos öffnen (nur Stil) …</button></p>
       <p class="hint">Übernimmt Name, Farben, Hintergründe, Termine und Einstellungen, zum Beispiel vom letzten Jahr, aber keine Fotos. Ein vergangenes Jahr wird auf das nächste gesetzt.</p>

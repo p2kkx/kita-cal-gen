@@ -51,7 +51,10 @@ const ready = async () => { await sleep(500); await until(() => doc().getElement
   if (project().year !== new Date().getFullYear() + 1) throw new Error("style only: year " + project().year);
   const first = doc().querySelector("#nav button");
   first.click();
-  if (first.textContent !== "Laden" || !doc().getElementById("import-btn") || !doc().getElementById("import-style-btn")) throw new Error("Laden must be the first tab with both buttons");
+  if (first.textContent !== "Projekt") throw new Error("Projekt must be the first tab");
+  const laden = [...doc().querySelectorAll("#nav button")][1];
+  laden.click();
+  if (laden.textContent !== "Laden" || !doc().getElementById("import-btn") || !doc().getElementById("import-style-btn")) throw new Error("Laden must be the second tab with both buttons");
   // a broken file is rejected and changes nothing
   let rejected = false;
   try { await win().calGen.backup.importZip(new File(["not a zip"], "x.zip")); } catch { rejected = true; }

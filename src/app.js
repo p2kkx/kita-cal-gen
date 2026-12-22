@@ -151,8 +151,8 @@ async function main() {
     setLoading(true, text, /fehlgeschlagen|konnte nicht/i.test(text), step);  // a failed start keeps the message and stops the spinner
   };
   state.project = await loadProject();
-  registerSection(loadSection);
   registerSection(projectSection);
+  registerSection(loadSection);
   registerSection(holidaySection);
   registerSection(closingSection);
   registerSection(photosSection);

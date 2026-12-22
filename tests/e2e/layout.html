@@ -50,6 +50,19 @@ const png = (w, h, color) => new Promise(r => { const c = Object.assign(document
   if (!(moved.cx > auto.cx + 5 && moved.cy < auto.cy - 3)) throw new Error("photo did not move right/down: " + JSON.stringify([auto, moved]));
   if (project().layouts["03"][1].cx !== lay.autoLayout(3, true)[1].cx) throw new Error("other photos should keep their automatic spot");
 
+  // a second drag started right after a drop must survive the repaint of the page that follows the drop
+  const rest = () => until(() => !app().previewPending(), "quiet");
+  drag(g0(), [x0, y0]); await rest();
+  const held = g0(), [ax, ay] = centre(held), n1 = $("view").dataset.n, at = project().layouts["03"][0].cx;
+  drag(held, [ax + 10, ay]);  // drop: a repaint is now due
+  const again = g0() , [bx, by] = centre(again); again.setPointerCapture = () => {};
+  again.dispatchEvent(ev("pointerdown", { clientX: bx, clientY: by }));
+  await until(() => $("view").dataset.n !== n1, "repaint while the photo is held"); await sleep(500);
+  if (!again.isConnected) throw new Error("the held photo was rebuilt under the pointer");
+  again.dispatchEvent(ev("pointermove", { clientX: bx + 40, clientY: by })); again.dispatchEvent(ev("pointerup", { clientX: bx + 40, clientY: by }));
+  await until(() => project().layouts["03"][0].cx > at + 15, "second drag moved the photo");
+  await settled();
+
   // scale / rotate with the handles
   const pw0 = project().layouts["03"][0].pw, c0 = centre(sel());
   const hs = sel().querySelector(".handle.scale"), [hx, hy] = centre(hs);

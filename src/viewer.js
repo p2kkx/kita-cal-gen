@@ -19,7 +19,10 @@ export async function showPdf(blob, mode = "full") {
   return paint();
 }
 
-async function paint() {
+let current;  // the newest paint
+const paint = () => (current = draw());
+
+async function draw() {
   const my = ++token;
   if (!last) return;
   const { blob, mode } = last;
@@ -31,7 +34,7 @@ async function paint() {
     const off = document.createElement("canvas");  // draw aside first, so the shown page never goes blank
     off.width = Math.round(w * dpr); off.height = Math.round(h * dpr);
     await page.render({ canvasContext: off.getContext("2d"), viewport: page.getViewport({ scale: off.width / wpt }) }).promise;
-    if (my !== token) return;
+    if (my !== token) return current;  // superseded (resize): resolve only once the page is visible
     geom.bleed = Math.max(0, Math.round((wpt / MM - 297) / 2 * 100) / 100);
     const sheet = $("sheet"), view = $("view");
     sheet.style.width = w + "px"; sheet.style.height = h + "px";
