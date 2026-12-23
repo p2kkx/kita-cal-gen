@@ -75,6 +75,10 @@ const open = name => [...doc().querySelectorAll("#nav button")].find(b => b.text
   // changing the font must invalidate the cached preview of the page shown, not just future ones
   await until(() => !win().calGen.previewPending(), "preview settled before the font change");
   const before = win().calGen.renders();
+  const size = doc().getElementById("size-title"), rendersBefore = win().calGen.renders();
+  size.value = "120"; fire(size, "input");
+  await until(() => app().font_sizes?.title === 120 && doc().getElementById("size-title-label").textContent === "120 %", "title size saved");
+  await until(() => win().calGen.renders() > rendersBefore && !win().calGen.previewPending(), "the font size re-renders the page already shown");
   const titleFont = doc().getElementById("font-title");
   titleFont.value = "amatic"; fire(titleFont, "change");
   await until(() => app().fonts?.title === "amatic", "title font saved");

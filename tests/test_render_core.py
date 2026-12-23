@@ -192,6 +192,13 @@ class CoverMultiPhoto(unittest.TestCase):
 
 
 class Fonts(unittest.TestCase):
+    def test_font_sizes_change_the_page_and_do_not_leak(self):
+        for page in ("cover", "03"):
+            base = page_of(default_project(), page)
+            for sizes in ({"title": 130}, {"title": 70}) + (({"text": 130}, {"text": 70}) if page == "03" else ()):
+                self.assertNotEqual(base, page_of({**default_project(), "font_sizes": sizes}, page), (page, sizes))
+            self.assertEqual(base, page_of({**default_project(), "font_sizes": {"title": 100, "text": 100}}, page))
+
     def test_every_font_renders_and_looks_different(self):
         looks = {page_of({**default_project(), "fonts": {"title": k, "text": k}}) for k in render_core.FONTS}
         self.assertEqual(len(looks), len(render_core.FONTS))

@@ -60,6 +60,7 @@ test("validateProject rejects markup in dates, bad colours and wrong types", () 
   const bad = fn => { const p = base(); fn(p); assert.throws(() => validateProject(p), /Sicherungsdatei/); };
   bad(p => { p.closing_days = [{ name: "x", from: '"><img src=x onerror=alert(1)>', to: "2027-01-02" }]; });
   bad(p => { p.closing_days = [{ name: "x", date: "2027-13-01" }]; });
+  bad(p => { p.font_sizes = { title: 200 }; });
   bad(p => { p.scenes.cover_bg = "red\"><b>"; });
   bad(p => { p.scenes.seasons = { winter: { sky: "#123456", clouds: "<b>" } }; });
   bad(p => { p.holidays = [{ name: 5 }]; });

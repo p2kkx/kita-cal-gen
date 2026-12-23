@@ -716,6 +716,11 @@ def title_font(key):
     return fonts(key)[1], factor, (lambda t: t.title()) if script else (lambda t: t.upper())
 
 
+def fit_size(c, text, font, size, scale, width):
+    """size * scale, or less if the text would be wider than width."""
+    return min(size * scale, max(3, size * width / max(1, c.stringWidth(text, font, size))))
+
+
 def tally(c, x, y, n, col, h):
     """Tally marks in groups of five, as on the example page."""
     c.setStrokeColor(hexc(col))
@@ -745,7 +750,7 @@ def draw_badge(c, bx, by, bw, bh, season, month, f_bold):
     c.drawCentredString(bx + bw / 2, by + 3 * MM, label)
 
 
-def draw_cover(c, year, name, art_dir, f_reg, f_bold, title_key):
+def draw_cover(c, year, name, art_dir, f_reg, f_bold, title_key, title_scale=1):
     art_h = PAGE_H / 2
     c.setFillColor(hexc(SCENES["cover_bg"]))
     c.rect(-BLEED, -BLEED, PAGE_W + 2 * BLEED, PAGE_H + 2 * BLEED, stroke=0, fill=1)
@@ -765,19 +770,20 @@ def draw_cover(c, year, name, art_dir, f_reg, f_bold, title_key):
     # title
     f_title, factor, case = title_font(title_key)
     c.setFillColor(hexc("#2B2B2B"))
-    c.setFont(f_title, 30 * factor)
+    c.setFont(f_title, fit_size(c, case(name), f_title, 30 * factor, title_scale, PAGE_W - 24 * MM))
     c.drawCentredString(PAGE_W / 2, PAGE_H - art_h - 28 * MM, case(name))
-    c.setFont(f_title, 78 * factor)
     title = "KALENDER"
-    tw = c.stringWidth(title, f_title, 78 * factor)
+    size = fit_size(c, title, f_title, 78 * factor, title_scale, PAGE_W - 24 * MM)
+    c.setFont(f_title, size)
+    tw = c.stringWidth(title, f_title, size)
     sx = (PAGE_W - tw) / 2
     cx = sx
     for i, ch in enumerate(title):  # letters in weekday colours
         c.setFillColor(hexc(COL[i % 5]))
         c.drawString(cx, PAGE_H - art_h - 65 * MM, ch)
-        cx += c.stringWidth(ch, f_title, 78 * factor)
+        cx += c.stringWidth(ch, f_title, size)
     c.setFillColor(hexc("#2B2B2B"))
-    c.setFont(f_title, 64 * factor)
+    c.setFont(f_title, 64 * factor * title_scale)
     c.drawCentredString(PAGE_W / 2, PAGE_H - art_h - 95 * MM, str(year))
 
     # four season badges
@@ -788,7 +794,7 @@ def draw_cover(c, year, name, art_dir, f_reg, f_bold, title_key):
             draw_badge(c, gap + i * (bw + gap), 20 * MM, bw, bh, sn, m, f_bold)
 
 
-def draw_page(c, year, month, ev, art_dir, f_reg, f_bold, title_key):
+def draw_page(c, year, month, ev, art_dir, f_reg, f_bold, title_key, title_scale=1, text_scale=1):
     seasons, season = season_spans(year, month)  # background etc. follow the main season
     s_label, s_col, s_dark, s_bg = SEASONS[season]
     c.setFillColor(hexc(s_bg))
@@ -809,15 +815,17 @@ def draw_page(c, year, month, ev, art_dir, f_reg, f_bold, title_key):
     margin = 12 * MM
     top = PAGE_H - art_h - 3 * MM
     # header: month name, tally, year, season badge
-    hy = top - 17 * MM
+    hy = top - (17 + max(0, title_scale - 1) * 16) * MM  # larger letters need more room above
     f_title, factor, _ = title_font(title_key)
     c.setFillColor(hexc(s_col))
-    c.setFont(f_title, 40 * factor)
     name = MONTHS[month - 1]
+    ticks = (11 * ((month - 1) // 5 * 2.6 + (month - 1) % 5 * 0.4) + 12) * MM  # tally marks and the gaps around them
+    size = fit_size(c, name, f_title, 40 * factor, title_scale, PAGE_W - 2 * margin - len(seasons) * 37 * MM - ticks)
+    c.setFont(f_title, size)
     c.drawString(margin, hy, name)
-    xx = margin + c.stringWidth(name, f_title, 40 * factor) + 8 * MM
+    xx = margin + c.stringWidth(name, f_title, size) + 8 * MM
     tally(c, xx, hy - 1 * MM, month, s_col, 11 * MM)
-    c.setFont(f_title, 26 * factor)
+    c.setFont(f_title, 26 * factor * title_scale)
     c.drawString(margin, hy - 12 * MM, str(year))  # year below the month name
 
     bw, bh = 34 * MM, 27 * MM
@@ -835,12 +843,17 @@ def draw_page(c, year, month, ev, art_dir, f_reg, f_bold, title_key):
     rows = math.ceil((first_wd + ndays) / 7)
     rowh = (gtop - head_h - bottom) / rows  # fill the page for 4/5/6-week months
 
+    ch = rowh - 4 * MM  # height of a day's cell
+    pills = max((len(items) for d, items in ev.items() if (d.year, d.month) == (year, month)), default=0)
+    text_scale = min(text_scale, max(1, (ch / MM - 7) / (15.6 if pills > 1 else 10.6)))  # number and bubbles must not meet
+    head_size = min(fit_size(c, n, f_bold, 8.5, text_scale, colw - (7.5 + 2 * (i if i < 5 else 3)) * MM) for i, n in enumerate(WEEKDAYS))  # room for the dots
+
     # coloured weekday columns (frame)
     for i in range(7):
         c.setFillColor(hexc(COL[i]))
         c.rect(gx0 + i * colw, bottom, colw, head_h + rows * rowh, stroke=0, fill=1)
         c.setFillColor(white)
-        c.setFont(f_bold, 8.5)
+        c.setFont(f_bold, head_size)
         c.drawString(gx0 + i * colw + 2.5 * MM, gtop - head_h + 3.2 * MM, WEEKDAYS[i])
         # dots = weekday number
         # right-aligned; more than 5 dots -> two rows
@@ -887,29 +900,30 @@ def draw_page(c, year, month, ev, art_dir, f_reg, f_bold, title_key):
         items = ev.get(d, [])
         is_hol = any(k == "holiday" for _, k in items)
         c.setFillColor(hexc("#C0262B") if is_hol else hexc("#2B2B2B"))
-        c.setFont(f_bold if is_hol else f_reg, 20)
-        c.drawString(cx + 2.5 * MM, cy + ch - 8 * MM, str(dnum))
+        c.setFont(f_bold if is_hol else f_reg, 20 * text_scale)
+        c.drawString(cx + 2.5 * MM, cy + ch - (3 + 5 * text_scale) * MM, str(dnum))
         shown = sorted(items[:2], key=lambda it: it[1] != "kita")  # Kita zu at the bottom, holidays/observances above
         has_kita = any(kind == "kita" for _, kind in shown)
         for k, (text, kind) in enumerate(shown):
-            size = 6.5
+            u = MM * text_scale  # bubbles grow with their text
             if kind == "kita":  # closed-Kita icon in the lower left corner, "Kita zu" next to it
                 ky = cy + 2 * MM
-                bw = c.stringWidth("Kita zu", f_reg, 7.5) + 11 * MM
+                bw = c.stringWidth("Kita zu", f_reg, 7.5 * text_scale) + 11 * u
                 c.setFillColor(hexc(BUBBLE["kita"]))
-                c.roundRect(cx + 1.5 * MM, ky, bw, 5.6 * MM, 2.8 * MM, stroke=0, fill=1)
-                closed_kita_icon(c, cx + 3.2 * MM, ky + 0.7 * MM, 4.2 * MM)
+                c.roundRect(cx + 1.5 * MM, ky, bw, 5.6 * u, 2.8 * u, stroke=0, fill=1)
+                closed_kita_icon(c, cx + 1.5 * MM + 1.7 * u, ky + 0.7 * u, 4.2 * u)
                 c.setFillColor(hexc("#2B3550"))
-                c.setFont(f_reg, 7.5)
-                c.drawString(cx + 8.4 * MM, ky + 1.9 * MM, "Kita zu")
+                c.setFont(f_reg, 7.5 * text_scale)
+                c.drawString(cx + 1.5 * MM + 6.9 * u, ky + 1.9 * u, "Kita zu")
                 continue
+            size = fit_size(c, text, f_reg, 6.5, text_scale, cw - 7 * MM)
             tw = min(c.stringWidth(text, f_reg, size) + 4 * MM, cw - 3 * MM)
-            py = cy + 2 * MM + (6.6 * MM if has_kita else k * 4.8 * MM)
+            py = cy + 2 * MM + (6.6 * u if has_kita else k * 4.8 * u)
             c.setFillColor(hexc(BUBBLE[kind]))
-            c.roundRect(cx + 1.5 * MM, py, tw, 4 * MM, 2 * MM, stroke=0, fill=1)
+            c.roundRect(cx + 1.5 * MM, py, tw, 4 * u, 2 * u, stroke=0, fill=1)
             c.setFillColor(hexc("#2B3550"))
             c.setFont(f_reg, size)
-            c.drawString(cx + 3.5 * MM, py + 1.2 * MM, text)
+            c.drawString(cx + 3.5 * MM, py + 1.2 * u, text)
 
 
 def closed_kita_icon(c, x, y, s):
@@ -956,6 +970,7 @@ def render_pdf(project, pages, img_root, preview=False):
     chosen = project.get("fonts") or {}
     f_reg, f_bold = fonts(chosen.get("text"))
     title_key = chosen.get("title")
+    title_scale, text_scale = ((project.get("font_sizes") or {}).get(k, 100) / 100 for k in ("title", "text"))
     ev = events_for(year, project["holidays"], project["closing_days"])
     buf = io.BytesIO()
     c = canvas.Canvas(buf, pagesize=(PAGE_W + 2 * BLEED, PAGE_H + 2 * BLEED))
@@ -970,8 +985,8 @@ def render_pdf(project, pages, img_root, preview=False):
 
     for p in pages:
         if p == "cover":
-            page(draw_cover, year, project["name"], img_root, f_reg, f_bold, title_key)
+            page(draw_cover, year, project["name"], img_root, f_reg, f_bold, title_key, title_scale)
         else:
-            page(draw_page, year, int(p), ev, img_root, f_reg, f_bold, title_key)
+            page(draw_page, year, int(p), ev, img_root, f_reg, f_bold, title_key, title_scale, text_scale)
     c.save()
     return buf.getvalue()

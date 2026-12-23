@@ -56,5 +56,8 @@ export function noteChanged(value) {
 }
 
 export function initCat() {
-  setInterval(() => { if (!matchMedia("(prefers-reduced-motion: reduce)").matches) visit(); }, 10 * 60 * 1000);
+  setTimeout(() => {
+    if (!matchMedia("(prefers-reduced-motion: reduce)").matches) visit();
+    initCat();
+  }, (5 + 5 * Math.random()) * 60 * 1000);
 }

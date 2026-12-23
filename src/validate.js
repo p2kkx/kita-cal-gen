@@ -96,6 +96,7 @@ export function validateProject(p) {
       }
     }
   }
+  if (p.font_sizes !== undefined) check(isObj(p.font_sizes) && Object.entries(p.font_sizes).every(([k, v]) => ["title", "text"].includes(k) && int(v, 70, 130)));
   if (p.fonts !== undefined) check(isObj(p.fonts) && Object.entries(p.fonts).every(([k, v]) => ["title", "text"].includes(k) && FONT_KEYS.includes(v)));
   if (p.colors !== undefined) {
     check(isObj(p.colors) && Array.isArray(p.colors.weekdays) && p.colors.weekdays.length === 7 && p.colors.weekdays.every(colour));
