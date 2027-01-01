@@ -6,7 +6,7 @@ import { MAX_PHOTOS } from "./sync.js";
 import { AREA, autoLayout, shownIds, growLayout } from "./layout.js";
 import { templatesFor, templateItems, templateOf, cells } from "./templates.js";
 import { selectShown } from "./layout_editor.js";
-import { hint } from "../dom.js";
+import { hint, esc, asButton } from "../dom.js";
 
 const MAX_PX = 3500;  // long edge of the stored working copy
 const urls = new Map();
@@ -101,9 +101,10 @@ export const photosSection = {
   render(box, { project }) {
     const page = state.page;
     const slots = slotsOf(project, page);
+    const focused = box.contains(document.activeElement) ? document.activeElement.dataset.key : null;  // the redraw replaces the element
     box.innerHTML = `<h2>${page === "cover" ? "Titelbild" : "Fotos für " + document.querySelector(`#page option[value="${page}"]`).textContent.replace(/ \(\d+\)$/, "")}</h2>
       <h3>Ablage</h3>
-      <div id="tray"><p class="hint empty">Fotos hierher ziehen oder <label class="link">Dateien wählen<input type="file" accept="image/*" multiple hidden></label></p></div>
+      <div id="tray"><p class="hint empty">Fotos hierher ziehen oder <label class="link">Dateien wählen<input type="file" accept="image/*" multiple class="visually-hidden"></label></p></div>
       <h3>Plätze ${hint("Foto aus der Ablage in einen Platz ziehen (oder Foto anklicken, dann den Platz). Bis zu 12 Fotos; die Anordnung passt sich der Anzahl an. Zum Bearbeiten das Foto in der Vorschau anklicken.")}</h3>
       <label class="row check"><span>Fotos mit Rahmen</span><input id="photo-frame" type="checkbox" ${project.photo_frame === false ? "" : "checked"}></label>
       <div id="slots" class="month"></div>
@@ -131,8 +132,9 @@ export const photosSection = {
     slots.forEach((id, i) => {
       const el = document.createElement("div");
       el.className = "slot" + (id && cropId === id ? " current" : "") + (id && project.photos[id]?.crop?.disabled ? " off" : "");
-      el.innerHTML = id ? `<button class="slot-remove" title="Aus diesem Platz entfernen (kommt zurück in die Ablage)">×</button>` : `<span>${i + 1}</span>`;
+      el.innerHTML = id ? `<button class="slot-remove" title="Aus diesem Platz entfernen (kommt zurück in die Ablage)" aria-label="Foto aus Platz ${i + 1} entfernen">×</button>` : `<span>${i + 1}</span>`;
       if (id) { thumb(id).then(u => { el.style.backgroundImage = `url(${u})`; }); el.draggable = true; }
+      asButton(el, `slot-${i}`, id ? `Platz ${i + 1}: ${project.photos[id]?.name || "Foto"}` : `Platz ${i + 1}, leer`);
       el.ondragstart = e => e.dataTransfer.setData("text/plain", JSON.stringify({ id, from: i }));
       el.ondragover = e => e.preventDefault();
       el.ondrop = e => {
@@ -171,7 +173,9 @@ export const photosSection = {
       const el = document.createElement("div");
       el.className = "photo" + (selected === id ? " selected" : "");
       el.dataset.id = id; el.draggable = true;  // no title attribute: the zoom tooltip is the only one
-      el.innerHTML = `<button title="Foto löschen">✕</button>`;
+      el.innerHTML = `<button title="Foto löschen" aria-label="Foto ${esc(ph.name)} löschen">✕</button>`;
+      asButton(el, `photo-${id}`, `Foto ${ph.name} auswählen`);
+      el.setAttribute("aria-pressed", String(selected === id));
       thumb(id).then(u => { el.style.backgroundImage = `url(${u})`; });
       el.ondragstart = e => { hideZoom(); e.dataTransfer.setData("text/plain", JSON.stringify({ id, from: "tray" })); };
       el.onmouseenter = e => showZoom(id, ph.name, e);
@@ -186,6 +190,7 @@ export const photosSection = {
       };
       tray.append(el);
     }
+    if (focused) box.querySelector(`[data-key="${focused}"]`)?.focus();
     tray.ondragover = e => e.preventDefault();
     tray.ondrop = async e => {
       e.preventDefault();

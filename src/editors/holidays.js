@@ -43,10 +43,10 @@ export const holidaySection = {
         const tr = document.createElement("tr");
         tr.className = h.off ? "off" : "";
         // standard entries only show their date; the user's own entries (custom) get a date picker and a delete button
-        tr.innerHTML = `<td><input type="checkbox" class="show" ${h.off ? "" : "checked"}></td>
-          <td><input type="text" value="${esc(h.name)}"></td>
-          <td><input type="checkbox" class="pub" ${h.holiday ? "checked" : ""}></td>
-          <td class="resolved">${h.custom ? `<input type="date" value="${esc(iso(h))}"> <button title="Löschen">✕</button>` : resolved(h)}</td>`;
+        tr.innerHTML = `<td><input type="checkbox" class="show" aria-label="${esc(h.name)} im Kalender zeigen" ${h.off ? "" : "checked"}></td>
+          <td><input type="text" aria-label="Name" value="${esc(h.name)}"></td>
+          <td><input type="checkbox" class="pub" aria-label="${esc(h.name)} ist gesetzlicher Feiertag" ${h.holiday ? "checked" : ""}></td>
+          <td class="resolved">${h.custom ? `<input type="date" aria-label="Datum von ${esc(h.name)}" value="${esc(iso(h))}"> <button title="Löschen" aria-label="${esc(h.name)} löschen">✕</button>` : resolved(h)}</td>`;
         const [show, name, pub, date] = tr.querySelectorAll("input");
         const apply = () => {
           update(p => {

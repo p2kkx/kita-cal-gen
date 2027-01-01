@@ -16,7 +16,7 @@ export const printSection = {
   render(box, { project, update }) {
     const p = printOf(project);
     box.innerHTML = `<h2>Druckdaten ${hint("Das PDF ist für den Druck als A3-Wandkalender mit Wire-O-Bindung vorbereitet (Endformat 297 × 420 mm, Fotos 105 × 70 mm). Die Werte unten passen zu vielen Druckereien und lassen sich ändern.<br><br><span id=\"print-size\"></span>")}</h2>
-      ${PRINT_FIELDS.map(([k, label, min, max, step, tip]) => `<label>${label}${hint(tip)}<input type="number" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${esc(p[k])}"></label>`).join("")}
+      ${PRINT_FIELDS.map(([k, label, min, max, step, tip]) => `<label>${label}${hint(tip)}<input type="number" aria-label="${label}" data-k="${k}" min="${min}" max="${max}" step="${step}" value="${esc(p[k])}"></label>`).join("")}
       <p><button id="print-reset">Standard wiederherstellen</button></p>`;
     const size = () => { const b = printOf(project).bleed_mm; box.querySelector("#print-size").textContent = `Datenformat im PDF: ${297 + 2 * b} × ${420 + 2 * b} mm (Endformat 297 × 420 mm plus Beschnitt).`; };
     size();

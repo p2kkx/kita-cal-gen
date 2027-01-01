@@ -332,7 +332,7 @@ function label() {
 /** DPI warning for the selected photo, as a small popup near it (the sidebar no longer shows it inline). */
 let dpiPopup = null;
 function updateDpiWarning() {
-  if (!dpiPopup) { dpiPopup = document.createElement("div"); dpiPopup.id = "dpi-warn"; dpiPopup.className = "warn"; dpiPopup.hidden = true; document.body.append(dpiPopup); }
+  if (!dpiPopup) { dpiPopup = document.createElement("div"); dpiPopup.id = "dpi-warn"; dpiPopup.className = "warn"; dpiPopup.hidden = true; document.querySelector("main").append(dpiPopup); }  // inside main: moves with the page when it scrolls
   if (!ctx) { dpiPopup.hidden = true; return; }
   const i = selected, id = ctx.ids[i], p = state.project, photo = p.photos[id];
   if (!photo?.width) { dpiPopup.hidden = true; return; }
@@ -345,8 +345,9 @@ function updateDpiWarning() {
   if (!low) return;
   dpiPopup.textContent = `GERINGE AUFLÖSUNG: dieses Foto druckt mit weniger als ${minDpi} dpi`;
   const rect = ctx.groups[i].querySelector(".frame").getBoundingClientRect();
-  dpiPopup.style.left = Math.max(4, rect.left) + "px";
-  dpiPopup.style.top = Math.max(4, rect.top - 26) + "px";
+  const main = dpiPopup.parentElement.getBoundingClientRect();
+  dpiPopup.style.left = Math.max(4, rect.left - main.left) + "px";
+  dpiPopup.style.top = Math.max(4, rect.top - main.top - 26) + "px";
 }
 
 /** Float the rotate/mirror buttons beside the selected photo on wide screens; on narrow ones they stay in the bottom bar (CSS). */

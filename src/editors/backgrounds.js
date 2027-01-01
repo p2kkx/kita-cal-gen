@@ -97,7 +97,7 @@ export const backgroundSection = {
       if (mode === "image") {
         fields.innerHTML = `<fieldset class="group"><legend>Eigenes Bild ${hint("Ersetzt die gezeichnete Landschaft (Monatsseiten, Schilder, Titelseite).")}</legend>
             ${inst.image ? `<div id="bg-crop"></div><p class="actions"><button id="bg-remove">Bild entfernen</button></p>`
-              : `<p class="actions"><label class="link">Bild hochladen …<input id="bg-file" type="file" accept="image/*" hidden></label></p>`}
+              : `<p class="actions"><label class="link">Bild hochladen …<input id="bg-file" type="file" accept="image/*" class="visually-hidden"></label></p>`}
           </fieldset>
           <fieldset class="group"><legend>Rahmen</legend>${frameRow}</fieldset>`;
         fields.querySelector("#bg-file")?.addEventListener("change", async e => {
@@ -155,7 +155,7 @@ export const backgroundSection = {
         ${row("Menge", `<span class="slider"><input type="range" min="0" max="200" data-k="decoration_count" value="${esc(s.decoration_count)}"><output>${esc(s.decoration_count)}</output></span>`)}
         ${row("Farben", `<span id="decor" class="colors"></span>`)}
         ${row("Blütenmitte", color("decoration_centre"))}
-        ${row("Zufallswert", `<span class="colors"><input type="number" id="seed" value="${esc(s.seed ?? "")}" placeholder="Standard"><button id="reroll" title="Neue zufällige Anordnung">🎲 Würfeln</button></span>`)}`;
+        ${row("Zufallswert", `<span class="colors"><input type="number" id="seed" value="${esc(s.seed ?? "")}" placeholder="Standard"><button id="reroll" title="Neue zufällige Anordnung">Würfeln</button></span>`)}`;
       colorFields.querySelectorAll("[data-k]").forEach(el => {
         const k = el.dataset.k;
         const read = () => (el.type === "checkbox" ? el.checked : el.type === "range" ? Number(el.value) : el.value);
@@ -169,12 +169,13 @@ export const backgroundSection = {
     };
     function colorList(el, key) {
       const list = scenes.seasons[name][key];
+      const what = key === "crowns" ? "Baumkronen" : "Dekoration";
       list.forEach((c, i) => {
-        const inp = Object.assign(document.createElement("input"), { type: "color", value: c });
+        const inp = Object.assign(document.createElement("input"), { type: "color", value: c, ariaLabel: `${what}, Farbe ${i + 1}` });
         inp.oninput = () => update(p => { p.scenes.seasons[name][key][i] = inp.value; });
         el.append(inp);
       });
-      const btn = (text, title, fn) => { const b = Object.assign(document.createElement("button"), { textContent: text, title, className: "mini" }); b.onclick = e => { e.preventDefault(); fn(); drawColors(); }; el.append(b); };
+      const btn = (text, title, fn) => { const b = Object.assign(document.createElement("button"), { textContent: text, title, ariaLabel: `${what}: ${title}`, className: "mini" }); b.onclick = e => { e.preventDefault(); fn(); drawColors(); }; el.append(b); };
       btn("+", "Farbe hinzufügen", () => update(p => p.scenes.seasons[name][key].push(list[list.length - 1] || "#ffffff")));
       if (list.length > 1) btn("−", "Letzte Farbe entfernen", () => update(p => p.scenes.seasons[name][key].pop()));
     }

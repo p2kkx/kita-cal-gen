@@ -12,10 +12,10 @@ export const closingSection = {
       body.replaceChildren();
       project.closing_days.forEach((c, i) => {
         const tr = document.createElement("tr");
-        tr.innerHTML = `<td><input type="text" value="${esc(c.name)}"></td>
-          <td><input type="date" value="${esc(c.from ?? c.date ?? "")}"></td>
-          <td><input type="date" value="${esc(c.to ?? "")}"></td>
-          <td><button title="Löschen">✕</button></td>`;
+        tr.innerHTML = `<td><input type="text" aria-label="Name" value="${esc(c.name)}"></td>
+          <td><input type="date" aria-label="Von" value="${esc(c.from ?? c.date ?? "")}"></td>
+          <td><input type="date" aria-label="Bis" value="${esc(c.to ?? "")}"></td>
+          <td><button title="Löschen" aria-label="${esc(c.name)} löschen">✕</button></td>`;
         const [name, from, to] = tr.querySelectorAll("input");
         const apply = () => {
           const bad = !from.value || (to.value && to.value < from.value);
