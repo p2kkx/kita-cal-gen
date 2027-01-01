@@ -1,7 +1,7 @@
 import { loadHolidays, holidaysCurrent } from "../holidays_sync.js";
 import { esc, hint } from "../dom.js";
 import { DEFAULT_COLORS } from "../store.js";
-import { toggleSidebarSide } from "../resizer.js";
+import { toggleSidebarSide, toggleTheme, themeLabel } from "../resizer.js";
 
 const DAYS = ["Montag", "Dienstag", "Mittwoch", "Donnerstag", "Freitag", "Samstag", "Sonntag"];
 const BUBBLES = { kita: "Schließtag der Kita", holiday: "Gesetzlicher Feiertag", other: "Besonderer Tag" };
@@ -32,7 +32,7 @@ export const projectSection = {
             <p class="actions"><button id="reset-colors">Farben zurücksetzen</button></p>
           </fieldset>
         </div>
-        <p><button id="toggle-side">Seitenleiste nach links/rechts</button></p>
+        <p><button id="toggle-side">Seitenleiste nach links/rechts</button> <button id="toggle-theme">${themeLabel()}</button></p>
       </div>`;
     const colors = () => ({ ...DEFAULT_COLORS, ...(project.colors || {}) });  // a saved project with partial/missing colors still has weekdays and bubbles
     const setColor = fn => update(p => { p.colors = structuredClone({ ...DEFAULT_COLORS, ...(p.colors || {}) }); fn(p.colors); });
@@ -68,5 +68,6 @@ export const projectSection = {
       }, 500);
     };
     box.querySelector("#toggle-side").onclick = toggleSidebarSide;
+    box.querySelector("#toggle-theme").onclick = e => { e.target.textContent = toggleTheme(); };
   },
 };

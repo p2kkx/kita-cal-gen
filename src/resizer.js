@@ -25,3 +25,14 @@ export function toggleSidebarSide() {
   localStorage.setItem(SIDE_KEY, onRight() ? "right" : "left");
   dispatchEvent(new Event("resize"));  // the stage didn't change size, but it moved: anything fixed-positioned must recompute
 }
+
+/** Label of the button that switches the theme: it names what a click does. */
+export const themeLabel = () => (document.documentElement.dataset.theme === "dark" ? "Heller Modus" : "Dunkler Modus");
+
+/** Switch between light and dark; without a choice the system setting decides (index.html). Returns the new button label. */
+export function toggleTheme() {
+  const theme = document.documentElement.dataset.theme === "dark" ? "light" : "dark";
+  document.documentElement.dataset.theme = theme;
+  localStorage.setItem("cal-gen-web.theme", theme);
+  return themeLabel();
+}
