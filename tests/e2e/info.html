@@ -10,7 +10,7 @@ const frame = document.getElementById("app"), doc = () => frame.contentDocument,
   if (project().year !== new Date().getFullYear() + 1) throw new Error("year should start as next year");
   doc().getElementById("info").click();
   const dlg = await until(() => doc().getElementById("info-dialog"), "info dialog");
-  for (const text of ["verlassen dein Gerät nie", "in deinem Browser", "297 × 420 mm", "3 mm", "20 mm", "github.com/p2kkx/kita-cal-gen"]) if (!dlg.textContent.includes(text)) throw new Error("info lacks: " + text);
+  for (const text of ["verlassen dein Gerät nie", "in deinem Browser", "297 × 420 mm", "3 mm", "20 mm", "github.com/p2kkx/kita-cal-gen", "Familien Kalender Generator"]) if (!dlg.textContent.includes(text)) throw new Error("info lacks: " + text);
   if (dlg.querySelector("#info-print")) throw new Error("the print settings button should be gone");
   dlg.querySelector("#info-close").click();
   [...doc().querySelectorAll("#nav button")].find(b => b.textContent === "Druck").click();
