@@ -2,6 +2,7 @@
 // Opens the page in headless Chromium and prints #out once its text starts with RESULT (or PASS/FAIL).
 import { spawn } from "node:child_process";
 import { mkdtempSync } from "node:fs";
+import { rm } from "node:fs/promises";
 import { tmpdir } from "node:os";
 
 const [url, timeout = "180"] = process.argv.slice(2);
@@ -30,5 +31,8 @@ try {
     if (/^(RESULT|PASS|FAIL)/.test(text)) { console.log(text); code = text.startsWith("FAIL") || text.includes('"ok":false') ? 1 : 0; break; }
   }
   if (code === 2) console.log("TIMEOUT");
-} finally { chrome.kill(); }
+} finally {
+  if (chrome.exitCode === null && chrome.signalCode === null) { const gone = new Promise(r => chrome.once("exit", r)); chrome.kill(); await gone; }
+  await rm(dir, { recursive: true, force: true, maxRetries: 10 });  // /tmp is often a small tmpfs: a profile per test fills it
+}
 process.exit(code);
